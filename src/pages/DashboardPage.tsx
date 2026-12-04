@@ -285,6 +285,51 @@ export function DashboardPage() {
           </div>
         </section>
       </div>
+
+      {/* Explicit Transparency Matrix: Real vs Simulated vs Desktop Windows 11 Planned */}
+      <section
+        aria-label={t(language, 'Escopo técnico da plataforma', 'Platform technical scope')}
+        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+      >
+        <div className="p-4 rounded-xl bg-bg-secondary border border-border-subtle space-y-1.5">
+          <div className="text-xs font-semibold text-status-success">
+            {t(language, 'Real · Ativo nesta versão', 'Real · Active in this build')}
+          </div>
+          <p className="text-xs text-text-secondary leading-relaxed">
+            {t(
+              language,
+              'Orquestrador orientado a eventos, filas independentes por sala, roteamento dinâmico entre agentes, controle de concorrência, pausa/retomada de aprovações, validação REST/WS e persistência atômica.',
+              'Event-driven orchestrator, independent per-room queues, dynamic agent handoffs, concurrency control, pause/resume approvals, REST/WS schema validation, and atomic persistence.'
+            )}
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl bg-bg-secondary border border-border-subtle space-y-1.5">
+          <div className="text-xs font-semibold text-status-warning">
+            {t(language, 'Simulado · Web Demo', 'Simulated · Web Demo')}
+          </div>
+          <p className="text-xs text-text-secondary leading-relaxed">
+            {t(
+              language,
+              'Adaptadores de demonstração no navegador (sem APIs pagas nem acesso a executáveis locais), métricas de consumo demo e validação de comandos em terminal sandbox.',
+              'Browser demonstration adapters (no paid APIs or local binary access), demo usage counters, and sandboxed terminal command validation.'
+            )}
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl bg-bg-secondary border border-border-subtle space-y-1.5">
+          <div className="text-xs font-semibold text-accent-light">
+            {t(language, 'Previsto · Desktop Windows 11', 'Planned · Windows 11 Desktop')}
+          </div>
+          <p className="text-xs text-text-secondary leading-relaxed">
+            {t(
+              language,
+              'Descoberta e execução real de CLIs locais, Electron Local Agent Bridge (127.0.0.1 + token efêmero), SQLite nativo, Windows Credential Manager e Git Worktree no disco.',
+              'Local CLI discovery & execution, Electron Local Agent Bridge (127.0.0.1 + ephemeral token), native SQLite, Windows Credential Manager, and on-disk Git Worktrees.'
+            )}
+          </p>
+        </div>
+      </section>
     </div>
   );
 }

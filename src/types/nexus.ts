@@ -159,6 +159,7 @@ export interface ConversationRoom {
   maxRounds: number;
   currentRound: number;
   isRunning: boolean;
+  pausedForApprovalId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -262,7 +263,7 @@ export interface QueueItem {
   agentName: string;
   taskLabel: string;
   round: number;
-  status: 'queued' | 'running' | 'completed' | 'cancelled' | 'error';
+  status: 'queued' | 'running' | 'paused' | 'completed' | 'cancelled' | 'error';
 }
 
 export interface OrchestratorSettings {
@@ -296,6 +297,7 @@ export interface WorkspaceSnapshot {
   terminals: TerminalSession[];
   auditLogs: AuditLogEntry[];
   queue: QueueItem[];
+  queuesByConversation?: Record<string, QueueItem[]>;
   settings: OrchestratorSettings;
 }
 
@@ -314,7 +316,8 @@ export type WsEvent =
   | { type: 'message:updated'; payload: ProtocolMessage }
   | { type: 'agent:status'; payload: { agentId: string; status: ConnectionStatus; lastLatencyMs?: number | null } }
   | { type: 'conversation:updated'; payload: ConversationRoom }
-  | { type: 'queue:updated'; payload: QueueItem[] }
+  | { type: 'queue:updated'; payload: QueueItem[]; conversationId?: string }
   | { type: 'approval:updated'; payload: ApprovalItem }
   | { type: 'task:updated'; payload: KanbanTask }
-  | { type: 'audit:created'; payload: AuditLogEntry };
+  | { type: 'audit:created'; payload: AuditLogEntry }
+  | { type: 'ws:error'; payload: { message: string; details?: string[] } };

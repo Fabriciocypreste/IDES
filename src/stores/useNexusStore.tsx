@@ -53,6 +53,8 @@ interface NexusContextValue {
   decideApproval: (id: string, decision: 'approved' | 'rejected') => Promise<void>;
   revertFile: (id: string) => Promise<void>;
   setFileLock: (id: string, agentId: string | null) => Promise<void>;
+  saveFile: (id: string, content: string) => Promise<void>;
+  createFile: (projectId: string, path: string, content: string) => Promise<void>;
   runTerminalCommand: (id: string, command: string) => Promise<void>;
   updateSettings: (patch: Partial<OrchestratorSettings>) => Promise<void>;
   resetDemo: () => Promise<void>;
@@ -91,6 +93,10 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyWsEvent = useCallback((event: WsEvent) => {
+    if (event.type === 'ws:error') {
+      showToast(event.payload.message);
+      return;
+    }
     setState((prev) => {
       if (event.type === 'state:init') {
         return event.payload;
@@ -142,8 +148,14 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
               : [event.payload, ...prev.conversations],
           };
         }
-        case 'queue:updated':
-          return { ...prev, queue: event.payload };
+        case 'queue:updated': {
+          const byConv: Record<string, typeof event.payload> = {};
+          for (const item of event.payload) {
+            if (!byConv[item.conversationId]) byConv[item.conversationId] = [];
+            byConv[item.conversationId].push(item);
+          }
+          return { ...prev, queue: event.payload, queuesByConversation: byConv };
+        }
         case 'approval:updated': {
           const exists = prev.approvals.some((a) => a.id === event.payload.id);
           return {
@@ -171,7 +183,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
           return prev;
       }
     });
-  }, []);
+  }, [showToast]);
 
   const refreshState = useCallback(async () => {
     try {
@@ -196,49 +208,86 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state?.settings, syncHtmlTheme]);
 
-  // WebSocket real-time connection with automatic reconnect
+  // WebSocket + SSE dual real-time subscription (works reliably behind Cloud Run / iframe proxies)
   useEffect(() => {
     let closed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let sse: EventSource | null = null;
 
-    const connect = () => {
-      if (closed) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        setWsConnected(true);
-      };
-
-      socket.onmessage = (evt) => {
-        try {
-          const parsed = JSON.parse(evt.data) as WsEvent;
-          applyWsEvent(parsed);
-        } catch {
-          // Ignore malformed payloads
-        }
-      };
-
-      socket.onclose = () => {
-        setWsConnected(false);
-        if (!closed) {
-          reconnectTimer = setTimeout(connect, 2000);
-        }
-      };
-
-      socket.onerror = () => {
-        socket.close();
-      };
+    const connectSse = () => {
+      if (closed || typeof EventSource === 'undefined') return;
+      try {
+        sse = new EventSource('/api/events');
+        sse.onopen = () => {
+          setWsConnected(true);
+        };
+        sse.onmessage = (evt) => {
+          try {
+            const parsed = JSON.parse(evt.data) as WsEvent;
+            applyWsEvent(parsed);
+          } catch {
+            // Ignore malformed SSE frames
+          }
+        };
+      } catch {
+        // Fallback continues via WS/polling
+      }
     };
 
-    connect();
+    const connectWs = () => {
+      if (closed) return;
+      try {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+        wsRef.current = socket;
+
+        socket.onopen = () => {
+          setWsConnected(true);
+        };
+
+        socket.onmessage = (evt) => {
+          try {
+            const parsed = JSON.parse(evt.data) as WsEvent;
+            applyWsEvent(parsed);
+          } catch {
+            // Ignore malformed payloads
+          }
+        };
+
+        socket.onclose = () => {
+          if (!closed) {
+            reconnectTimer = setTimeout(connectWs, 3000);
+          }
+        };
+
+        socket.onerror = () => {
+          socket.close();
+        };
+      } catch {
+        // SSE handles live streaming if WebSocket is unavailable
+      }
+    };
+
+    connectSse();
+    connectWs();
+
     return () => {
       closed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      sse?.close();
       wsRef.current?.close();
     };
   }, [applyWsEvent]);
+
+  // Safety-net sync while any conversation is actively running
+  const hasRunningConversation = Boolean(state?.conversations.some((c) => c.isRunning));
+  useEffect(() => {
+    if (!hasRunningConversation) return;
+    const interval = setInterval(() => {
+      void refreshState();
+    }, 1500);
+    return () => clearInterval(interval);
+  }, [hasRunningConversation, refreshState]);
 
   const setActiveProjectId = useCallback(
     (projectId: string) => {
@@ -307,7 +356,22 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
     },
     refreshState,
     sendMessage: async (payload) => {
-      await apiClient.sendMessage(payload);
+      const res = await apiClient.sendMessage(payload);
+      if (res?.userMessage) {
+        applyWsEvent({ type: 'message:created', payload: res.userMessage });
+      }
+      if (res?.plannedCount > 0) {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                conversations: prev.conversations.map((c) =>
+                  c.id === payload.conversationId ? { ...c, isRunning: true } : c
+                ),
+              }
+            : prev
+        );
+      }
     },
     cancelConversation: async (conversationId) => {
       await apiClient.cancelConversation(conversationId);
@@ -415,6 +479,16 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
     setFileLock: async (id, agentId) => {
       await apiClient.setFileLock(id, agentId);
       await refreshState();
+    },
+    saveFile: async (id, content) => {
+      await apiClient.saveFile(id, content);
+      await refreshState();
+      showToast(language === 'pt-BR' ? 'Arquivo salvo e diff atualizado.' : 'File saved and diff updated.');
+    },
+    createFile: async (projectId, path, content) => {
+      await apiClient.createFile(projectId, path, content);
+      await refreshState();
+      showToast(language === 'pt-BR' ? `Arquivo "${path}" criado.` : `File "${path}" created.`);
     },
     runTerminalCommand: async (id, command) => {
       await apiClient.runTerminalCommand(id, command);

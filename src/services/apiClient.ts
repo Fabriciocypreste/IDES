@@ -60,10 +60,13 @@ export const apiClient = {
   deleteConversation: (id: string) =>
     request<{ deleted: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
   sendMessage: (payload: SendMessagePayload) =>
-    request(`/api/conversations/${payload.conversationId}/messages`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    request<{ userMessage: import('../protocols/agentProtocol').ProtocolMessage; plannedCount: number }>(
+      `/api/conversations/${payload.conversationId}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
   cancelConversation: (id: string) =>
     request<{ cancelled: boolean }>(`/api/conversations/${id}/cancel`, { method: 'POST' }),
 
@@ -91,6 +94,16 @@ export const apiClient = {
     request<ProjectFileEntry>(`/api/files/${id}/lock`, {
       method: 'PATCH',
       body: JSON.stringify({ writeLockAgentId }),
+    }),
+  saveFile: (id: string, content: string) =>
+    request<ProjectFileEntry>(`/api/files/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content }),
+    }),
+  createFile: (projectId: string, path: string, content: string) =>
+    request<ProjectFileEntry>('/api/files', {
+      method: 'POST',
+      body: JSON.stringify({ projectId, path, content }),
     }),
 
   runTerminalCommand: (id: string, command: string) =>

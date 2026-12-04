@@ -1,4 +1,5 @@
 import fs from 'fs';
+import fsPromises from 'fs/promises';
 import path from 'path';
 import type {
   AgentConnection,
@@ -16,77 +17,185 @@ import type {
 import type { ProtocolMessage } from '../../src/protocols/agentProtocol';
 import { createSeedState } from './seed';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const STATE_FILE = path.join(DATA_DIR, 'nexus-state.json');
+const DEFAULT_DATA_DIR = path.resolve(process.cwd(), 'data');
+const DEFAULT_STATE_FILE = path.join(DEFAULT_DATA_DIR, 'nexus-state.json');
+
+export interface NexusStoreOptions {
+  stateFilePath?: string;
+  debounceMs?: number;
+  inMemoryOnly?: boolean;
+}
 
 /**
- * Modular persistence layer.
- * Uses local JSON file storage in Web/Node mode with a clean repository interface
- * designed for 1:1 replacement by SQLite (better-sqlite3) in Electron Windows 11 desktop builds.
+ * Modular asynchronous atomic persistence store.
+ * - Debounces bursts of mutations and serializes async writes via tmp + atomic rename
+ *   so streaming chunks never block the Node.js event loop and crashes never corrupt JSON.
+ * - Maintains a backup copy (.bak) for automatic recovery.
+ * - Repository contract maps 1:1 to SQLite (better-sqlite3) for Desktop Electron builds.
  */
-class NexusStore {
+export class NexusStore {
   private state: WorkspaceSnapshot;
+  private readonly stateFilePath: string;
+  private readonly backupFilePath: string;
+  private readonly debounceMs: number;
+  private readonly inMemoryOnly: boolean;
 
-  constructor() {
-    this.state = this.loadFromDisk();
+  private dirty = false;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private writeChain: Promise<void> = Promise.resolve();
+  private queuesByConversation = new Map<string, QueueItem[]>();
+
+  constructor(options: NexusStoreOptions = {}) {
+    this.stateFilePath = options.stateFilePath ?? DEFAULT_STATE_FILE;
+    this.backupFilePath = `${this.stateFilePath}.bak`;
+    this.debounceMs = options.debounceMs ?? 120;
+    this.inMemoryOnly = Boolean(options.inMemoryOnly);
+    this.state = this.loadInitialState();
   }
 
-  private loadFromDisk(): WorkspaceSnapshot {
+  private tryReadJson(filePath: string): WorkspaceSnapshot | null {
     try {
-      if (fs.existsSync(STATE_FILE)) {
-        const raw = fs.readFileSync(STATE_FILE, 'utf-8');
-        const parsed = JSON.parse(raw) as WorkspaceSnapshot;
-        if (parsed && Array.isArray(parsed.projects) && Array.isArray(parsed.agents)) {
-          // Ensure runtime flags reset cleanly on boot
-          parsed.queue = [];
-          parsed.conversations = parsed.conversations.map((c) => ({ ...c, isRunning: false }));
-          parsed.agents = parsed.agents.map((a) => ({
-            ...a,
-            status: a.status === 'working' || a.status === 'awaiting_response' ? (a.isSimulated ? 'simulation' : 'disconnected') : a.status,
-          }));
-          return parsed;
-        }
+      if (!fs.existsSync(filePath)) return null;
+      const raw = fs.readFileSync(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as WorkspaceSnapshot;
+      if (parsed && Array.isArray(parsed.projects) && Array.isArray(parsed.agents)) {
+        parsed.queue = [];
+        parsed.queuesByConversation = {};
+        parsed.conversations = parsed.conversations.map((c) => ({
+          ...c,
+          isRunning: false,
+          pausedForApprovalId: c.pausedForApprovalId ?? null,
+        }));
+        parsed.agents = parsed.agents.map((a) => ({
+          ...a,
+          status:
+            a.status === 'working' || a.status === 'awaiting_response'
+              ? a.isSimulated
+                ? 'simulation'
+                : 'disconnected'
+              : a.status,
+        }));
+        return parsed;
       }
     } catch {
-      // Fallback to fresh seed if file corrupted
+      return null;
+    }
+    return null;
+  }
+
+  private loadInitialState(): WorkspaceSnapshot {
+    if (!this.inMemoryOnly) {
+      const primary = this.tryReadJson(this.stateFilePath);
+      if (primary) return primary;
+      const backup = this.tryReadJson(this.backupFilePath);
+      if (backup) return backup;
     }
     const seed = createSeedState();
-    this.persistToDisk(seed);
+    seed.queuesByConversation = {};
+    this.schedulePersist();
     return seed;
   }
 
-  private persistToDisk(snapshot: WorkspaceSnapshot): void {
-    try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(STATE_FILE, JSON.stringify(snapshot, null, 2), 'utf-8');
-    } catch {
-      // Non-fatal in read-only sandboxes
+  private schedulePersist(): void {
+    if (this.inMemoryOnly) return;
+    this.dirty = true;
+    if (this.debounceTimer) return;
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
+      void this.flush();
+    }, this.debounceMs);
+  }
+
+  /**
+   * Atomically flushes dirty state to disk using write-to-temp + rename, serialized cleanly.
+   */
+  flush(): Promise<void> {
+    if (this.inMemoryOnly) return Promise.resolve();
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
     }
+    if (!this.dirty) return this.writeChain;
+    this.dirty = false;
+
+    // Snapshot without ephemeral active queue items
+    const payload = JSON.stringify(
+      {
+        ...this.state,
+        queue: [],
+        queuesByConversation: {},
+      },
+      null,
+      2
+    );
+
+    this.writeChain = this.writeChain
+      .then(async () => {
+        const dir = path.dirname(this.stateFilePath);
+        await fsPromises.mkdir(dir, { recursive: true });
+        const tmpFile = `${this.stateFilePath}.${process.pid}.${Date.now()}.tmp`;
+        await fsPromises.writeFile(tmpFile, payload, 'utf-8');
+
+        // Preserve previous valid state as backup before atomic replace
+        if (fs.existsSync(this.stateFilePath)) {
+          await fsPromises.copyFile(this.stateFilePath, this.backupFilePath).catch(() => {});
+        }
+        await fsPromises.rename(tmpFile, this.stateFilePath);
+      })
+      .catch(() => {
+        // Non-fatal in read-only sandboxes
+      });
+
+    return this.writeChain;
   }
 
   save(): void {
-    this.persistToDisk(this.state);
+    this.schedulePersist();
   }
 
   getSnapshot(): WorkspaceSnapshot {
+    const queuesRecord: Record<string, QueueItem[]> = {};
+    const flattened: QueueItem[] = [];
+    for (const [convId, items] of this.queuesByConversation.entries()) {
+      queuesRecord[convId] = [...items];
+      flattened.push(...items);
+    }
+    this.state.queue = flattened;
+    this.state.queuesByConversation = queuesRecord;
     return this.state;
   }
 
   resetToSeed(): WorkspaceSnapshot {
+    this.queuesByConversation.clear();
     this.state = createSeedState();
+    this.state.queuesByConversation = {};
     this.save();
-    return this.state;
+    return this.getSnapshot();
   }
 
   importBackup(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
+    this.queuesByConversation.clear();
     this.state = {
       ...snapshot,
       queue: [],
+      queuesByConversation: {},
     };
     this.save();
-    return this.state;
+    return this.getSnapshot();
+  }
+
+  // --- Per-Conversation Independent Queues ---
+  getConversationQueue(conversationId: string): QueueItem[] {
+    return [...(this.queuesByConversation.get(conversationId) ?? [])];
+  }
+
+  setConversationQueue(conversationId: string, items: QueueItem[]): QueueItem[] {
+    if (items.length === 0) {
+      this.queuesByConversation.delete(conversationId);
+    } else {
+      this.queuesByConversation.set(conversationId, [...items]);
+    }
+    return this.getSnapshot().queue;
   }
 
   // --- Agents / Connections ---
@@ -158,6 +267,7 @@ class NexusStore {
 
   deleteConversation(id: string): boolean {
     const before = this.state.conversations.length;
+    this.queuesByConversation.delete(id);
     this.state.conversations = this.state.conversations.filter((c) => c.id !== id);
     this.state.messages = this.state.messages.filter((m) => m.conversationId !== id);
     this.save();
@@ -262,7 +372,12 @@ class NexusStore {
   }
 
   setQueue(items: QueueItem[]): void {
-    this.state.queue = items;
+    this.queuesByConversation.clear();
+    for (const item of items) {
+      const list = this.queuesByConversation.get(item.conversationId) ?? [];
+      list.push(item);
+      this.queuesByConversation.set(item.conversationId, list);
+    }
   }
 
   updateSettings(patch: Partial<OrchestratorSettings>): OrchestratorSettings {

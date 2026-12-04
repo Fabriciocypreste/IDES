@@ -25,11 +25,20 @@ export interface GitWorktreeSpec {
   readOnly: boolean;
 }
 
+export interface LocalServiceAuthHandshake {
+  host: '127.0.0.1';
+  port: number;
+  bearerToken: string;
+  wsUrl: string;
+  apiBaseUrl: string;
+}
+
 /**
  * Contract implemented by the Electron Main Process (Windows 11) and exposed
  * strictly via contextBridge IPC to the Cypreste AI Nexus orchestrator.
  */
 export interface LocalAgentBridgeContract {
+  getLocalServiceAuth(): Promise<LocalServiceAuthHandshake>;
   discoverInstalledClis(candidates: string[]): Promise<DiscoveredCliBinary[]>;
   launchValidatedSubprocess(req: SubprocessLaunchRequest): Promise<{ pid: number; streamChannel: string }>;
   cancelSubprocess(requestId: string): Promise<boolean>;

@@ -1,0 +1,1351 @@
+{
+  "environment": "web_cloud_demo",
+  "projects": [
+    {
+      "id": "proj-uniplus",
+      "name": "UniPlus",
+      "description": "Plataforma corporativa de gestão acadêmica e financeira com módulos de alta disponibilidade.",
+      "localDirectory": "C:\\Workspaces\\UniPlus",
+      "gitRepository": "https://github.com/cypreste/uniplus-core",
+      "activeBranch": "feat/multi-tenant-cache",
+      "availableAgentIds": [
+        "agent-codex",
+        "agent-deepseek",
+        "agent-qwen",
+        "agent-copilot",
+        "agent-claude",
+        "agent-chatgpt"
+      ],
+      "permanentRules": [
+        {
+          "id": "rule-u1",
+          "title": "Isolamento estrito por tenant e workspace",
+          "content": "Toda consulta de cache ou banco deve incluir projectId/tenantId obrigatório. Nunca compartilhar estado entre projetos.",
+          "locked": true,
+          "updatedAt": "2026-12-04T08:25:48.954Z"
+        },
+        {
+          "id": "rule-u2",
+          "title": "Privilégio mínimo e aprovação em escrita",
+          "content": "Apenas um agente pode deter lock de escrita por arquivo; revisores operam em somente leitura. Merge exige aprovação humana.",
+          "locked": true,
+          "updatedAt": "2026-12-04T08:25:48.954Z"
+        }
+      ],
+      "documents": [
+        {
+          "id": "doc-u1",
+          "filename": "AGENTS.md",
+          "kind": "AGENTS",
+          "content": "# AGENTS.md — UniPlus\n\n- Codex: implementação em TypeScript estrito.\n- DeepSeek: auditoria de segurança e concorrência (read-only).\n- Copilot: testes unitários em node:test.\n- Nunca alterar regras permanentes sem aprovação explícita.",
+          "importedAt": "2026-12-04T08:25:48.954Z"
+        },
+        {
+          "id": "doc-u2",
+          "filename": "README.md",
+          "kind": "README",
+          "content": "# UniPlus Core\n\nMonorepo modular em TypeScript com APIs REST, fila de eventos e camada de persistência desacoplada.",
+          "importedAt": "2026-12-04T08:25:48.954Z"
+        }
+      ],
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "write_files",
+        "git",
+        "run_commands"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "proj-btv",
+      "name": "BTV+",
+      "description": "Arquitetura de streaming adaptativo, indexação de catálogo e telemetria de baixa latência.",
+      "localDirectory": "C:\\Workspaces\\BTV-Plus",
+      "gitRepository": "https://github.com/cypreste/btv-plus",
+      "activeBranch": "perf/hls-buffer-tuning",
+      "availableAgentIds": [
+        "agent-qwen",
+        "agent-deepseek",
+        "agent-codex",
+        "agent-claude"
+      ],
+      "permanentRules": [
+        {
+          "id": "rule-b1",
+          "title": "Orçamento de latência p99 <= 120ms",
+          "content": "Qualquer alteração no pipeline de catálogo deve preservar tempo de resposta p99 abaixo de 120ms sem alocações redundantes.",
+          "locked": true,
+          "updatedAt": "2026-12-04T08:25:48.954Z"
+        }
+      ],
+      "documents": [
+        {
+          "id": "doc-b1",
+          "filename": "README.md",
+          "kind": "README",
+          "content": "# BTV+ Streaming Engine\n\nServiço de orquestração de mídia, manifesto HLS e balanceamento de CDN.",
+          "importedAt": "2026-12-04T08:25:48.954Z"
+        }
+      ],
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "write_files",
+        "git"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "proj-playerflix",
+      "name": "PlayerFlix",
+      "description": "Player multiplataforma com sincronização de perfis, recomendações e auditoria de desempenho.",
+      "localDirectory": "C:\\Workspaces\\PlayerFlix",
+      "gitRepository": "https://github.com/cypreste/playerflix",
+      "activeBranch": "main",
+      "availableAgentIds": [
+        "agent-codex",
+        "agent-qwen",
+        "agent-copilot",
+        "agent-claude"
+      ],
+      "permanentRules": [
+        {
+          "id": "rule-p1",
+          "title": "Zero regressão de acessibilidade e controles de teclado",
+          "content": "Todos os controles de reprodução devem manter suporte completo a foco visível e atalhos de teclado.",
+          "locked": true,
+          "updatedAt": "2026-12-04T08:25:48.954Z"
+        }
+      ],
+      "documents": [
+        {
+          "id": "doc-p1",
+          "filename": "AGENTS.md",
+          "kind": "AGENTS",
+          "content": "# AGENTS.md — PlayerFlix\n\nPriorizar bundle enxuto, decoders resilientes e testes de estado determinísticos.",
+          "importedAt": "2026-12-04T08:25:48.954Z"
+        }
+      ],
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "git"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    }
+  ],
+  "agents": [
+    {
+      "id": "agent-codex",
+      "slug": "Codex",
+      "name": "OpenAI Codex",
+      "logoCode": "CX",
+      "accentColor": "#528DCC",
+      "provider": "OpenAI",
+      "model": "codex-1",
+      "integrationType": "CLI",
+      "executablePath": "C:\\Users\\Dev\\AppData\\Roaming\\npm\\codex.cmd",
+      "customArgs": "--approval-mode suggest",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "existing_subscription",
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "write_files",
+        "git"
+      ],
+      "specialty": "Implementação & Refatoração",
+      "description": "Especialista em geração de código estruturado, refatoração segura e criação de diffs limpos.",
+      "status": "simulation",
+      "enabled": true,
+      "isSimulated": true,
+      "adapterType": "mock",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 42,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 14,
+        "estimatedTokens": 18420,
+        "isDemoMetric": true
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-deepseek",
+      "slug": "DeepSeek",
+      "name": "DeepSeek",
+      "logoCode": "DS",
+      "accentColor": "#6699CC",
+      "provider": "DeepSeek",
+      "model": "deepseek-reasoner",
+      "integrationType": "API",
+      "executablePath": "",
+      "customArgs": "--reasoning-effort high",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "simulation_demo",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Auditoria, Segurança & Revisão Crítica",
+      "description": "Raciocínio profundo focado em revisão crítica de arquitetura, concorrência e segurança.",
+      "status": "simulation",
+      "enabled": true,
+      "isSimulated": true,
+      "adapterType": "mock",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 48,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 11,
+        "estimatedTokens": 15290,
+        "isDemoMetric": true
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": false,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-qwen",
+      "slug": "Qwen",
+      "name": "Qwen Code",
+      "logoCode": "QW",
+      "accentColor": "#52B69A",
+      "provider": "Alibaba Cloud",
+      "model": "qwen3-coder",
+      "integrationType": "CLI",
+      "executablePath": "qwen",
+      "customArgs": "--format jsonl",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "simulation_demo",
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "write_files"
+      ],
+      "specialty": "Engenharia de Desempenho & Otimização",
+      "description": "Especializado em complexidade algorítmica, eficiência de memória e alternativas enxutas.",
+      "status": "simulation",
+      "enabled": true,
+      "isSimulated": true,
+      "adapterType": "mock",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 39,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 9,
+        "estimatedTokens": 11840,
+        "isDemoMetric": true
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-copilot",
+      "slug": "Copilot",
+      "name": "GitHub Copilot",
+      "logoCode": "GH",
+      "accentColor": "#83B8EF",
+      "provider": "GitHub",
+      "model": "copilot-agent",
+      "integrationType": "Extension",
+      "executablePath": "gh copilot",
+      "customArgs": "",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "existing_subscription",
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "git"
+      ],
+      "specialty": "Testes Automatizados & CI/CD",
+      "description": "Cobertura de testes unitários, validação de regressão e revisão de pull requests.",
+      "status": "simulation",
+      "enabled": true,
+      "isSimulated": true,
+      "adapterType": "mock",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 36,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 8,
+        "estimatedTokens": 9600,
+        "isDemoMetric": true
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": false,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-claude",
+      "slug": "ClaudeCode",
+      "name": "Claude Code",
+      "logoCode": "CC",
+      "accentColor": "#D6AD68",
+      "provider": "Anthropic",
+      "model": "claude-code-sonnet",
+      "integrationType": "CLI",
+      "executablePath": "claude",
+      "customArgs": "--output-format stream-json",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "cli_oauth",
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "write_files",
+        "git"
+      ],
+      "specialty": "Arquitetura & Síntese Técnica",
+      "description": "Orquestração de arquitetura limpa, documentação técnica e consenso entre equipes.",
+      "status": "simulation",
+      "enabled": true,
+      "isSimulated": true,
+      "adapterType": "mock",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 44,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 10,
+        "estimatedTokens": 14100,
+        "isDemoMetric": true
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-gemini-cli",
+      "slug": "GeminiCLI",
+      "name": "Gemini CLI",
+      "logoCode": "GM",
+      "accentColor": "#7DA8D6",
+      "provider": "Google",
+      "model": "gemini-2.5-pro",
+      "integrationType": "CLI",
+      "executablePath": "gemini",
+      "customArgs": "",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "cli_oauth",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Contexto Amplo & Pesquisa de Código",
+      "description": "Leitura transversal de repositórios extensos, documentação e análise de impacto.",
+      "status": "not_installed",
+      "enabled": true,
+      "isSimulated": false,
+      "adapterType": "cli",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": null,
+      "lastError": "Requer Local Agent Bridge (Desktop Windows 11) ou alternar para modo Simulação.",
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": false,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-cursor",
+      "slug": "Cursor",
+      "name": "Cursor",
+      "logoCode": "CR",
+      "accentColor": "#92A2B6",
+      "provider": "Anysphere",
+      "model": "cursor-composer",
+      "integrationType": "Extension",
+      "executablePath": "cursor",
+      "customArgs": "--wait",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "ide_extension_bridge",
+      "permissions": [
+        "chat_only",
+        "read_files",
+        "write_files"
+      ],
+      "specialty": "Edição Multi-arquivo na IDE",
+      "description": "Integração preparada para extensão oficial e bridge de workspace da IDE Cursor.",
+      "status": "disconnected",
+      "enabled": true,
+      "isSimulated": false,
+      "adapterType": "custom",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": null,
+      "lastError": "Extensão ponte da IDE desconectada neste ambiente web.",
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-chatgpt",
+      "slug": "ChatGPT",
+      "name": "ChatGPT",
+      "logoCode": "CG",
+      "accentColor": "#52B69A",
+      "provider": "OpenAI",
+      "model": "gpt-5",
+      "integrationType": "API",
+      "executablePath": "",
+      "customArgs": "",
+      "workingDirectory": "",
+      "authMethod": "existing_subscription",
+      "permissions": [
+        "chat_only"
+      ],
+      "specialty": "Especificação & Produto",
+      "description": "Refinamento de requisitos, casos de uso e alinhamento de arquitetura funcional.",
+      "status": "simulation",
+      "enabled": true,
+      "isSimulated": true,
+      "adapterType": "mock",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 38,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 5,
+        "estimatedTokens": 6120,
+        "isDemoMetric": true
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": false,
+        "fileRead": false,
+        "fileWrite": false,
+        "mcpReady": false
+      }
+    },
+    {
+      "id": "agent-antigravity",
+      "slug": "Antigravity",
+      "name": "Google Antigravity",
+      "logoCode": "AG",
+      "accentColor": "#528DCC",
+      "provider": "Google",
+      "model": "antigravity-agent",
+      "integrationType": "MCP",
+      "executablePath": "antigravity",
+      "customArgs": "--mcp-server",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "cli_oauth",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Automação Agêntica & Verificação",
+      "description": "Conector preparado para orquestração via protocolo MCP e verificação multi-etapa.",
+      "status": "not_installed",
+      "enabled": true,
+      "isSimulated": false,
+      "adapterType": "cli",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": null,
+      "lastError": "Bridge local não detectada no ambiente web.",
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": false,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-cline",
+      "slug": "Cline",
+      "name": "Cline",
+      "logoCode": "CL",
+      "accentColor": "#83B8EF",
+      "provider": "Cline Bot Inc.",
+      "model": "cline-mcp",
+      "integrationType": "MCP",
+      "executablePath": "",
+      "customArgs": "",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "ide_extension_bridge",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Automação VS Code & MCP",
+      "description": "Adaptador modular preparado para extensão Cline via canal MCP local.",
+      "status": "disconnected",
+      "enabled": false,
+      "isSimulated": false,
+      "adapterType": "custom",
+      "lastCheckedAt": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-roo",
+      "slug": "RooCode",
+      "name": "Roo Code",
+      "logoCode": "RC",
+      "accentColor": "#6E9AC9",
+      "provider": "Roo Code",
+      "model": "roo-architect",
+      "integrationType": "Extension",
+      "executablePath": "",
+      "customArgs": "",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "ide_extension_bridge",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Modos Customizados de IDE",
+      "description": "Suporte a perfis Architect/Code/Debug via extensão local.",
+      "status": "disconnected",
+      "enabled": false,
+      "isSimulated": false,
+      "adapterType": "custom",
+      "lastCheckedAt": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-windsurf",
+      "slug": "Windsurf",
+      "name": "Windsurf",
+      "logoCode": "WS",
+      "accentColor": "#52B69A",
+      "provider": "Codeium",
+      "model": "cascade",
+      "integrationType": "Extension",
+      "executablePath": "windsurf",
+      "customArgs": "",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "ide_extension_bridge",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Fluxos Cascade na IDE",
+      "description": "Conector preparado para workspace Cascade na IDE Windsurf.",
+      "status": "not_installed",
+      "enabled": false,
+      "isSimulated": false,
+      "adapterType": "cli",
+      "lastCheckedAt": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": false,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-amp",
+      "slug": "Amp",
+      "name": "Amp",
+      "logoCode": "AM",
+      "accentColor": "#D6AD68",
+      "provider": "Sourcegraph",
+      "model": "amp-agent",
+      "integrationType": "CLI",
+      "executablePath": "amp",
+      "customArgs": "--json",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "cli_oauth",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "Busca Semântica em Monorepos",
+      "description": "Integração CLI pronta para execução local via Local Agent Bridge.",
+      "status": "not_installed",
+      "enabled": false,
+      "isSimulated": false,
+      "adapterType": "cli",
+      "lastCheckedAt": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": false,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-opencode",
+      "slug": "OpenCode",
+      "name": "OpenCode",
+      "logoCode": "OC",
+      "accentColor": "#92A2B6",
+      "provider": "OpenCode",
+      "model": "opencode-cli",
+      "integrationType": "CLI",
+      "executablePath": "opencode",
+      "customArgs": "",
+      "workingDirectory": "C:\\Workspaces\\UniPlus",
+      "authMethod": "local_socket",
+      "permissions": [
+        "chat_only",
+        "read_files"
+      ],
+      "specialty": "CLI Open-Source Local",
+      "description": "Conector open-source para fluxos locais em terminal Windows 11.",
+      "status": "not_installed",
+      "enabled": false,
+      "isSimulated": false,
+      "adapterType": "cli",
+      "lastCheckedAt": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": true,
+        "fileRead": true,
+        "fileWrite": true,
+        "mcpReady": true
+      }
+    },
+    {
+      "id": "agent-glm",
+      "slug": "GLM",
+      "name": "GLM",
+      "logoCode": "GL",
+      "accentColor": "#6C8EBF",
+      "provider": "Zhipu AI",
+      "model": "glm-4.5",
+      "integrationType": "API",
+      "executablePath": "",
+      "customArgs": "",
+      "workingDirectory": "",
+      "authMethod": "api_key_env",
+      "permissions": [
+        "chat_only"
+      ],
+      "specialty": "Raciocínio Multilíngue & Código",
+      "description": "Contrato de adaptador API preparado para credencial gerenciada no cofre local.",
+      "status": "auth_required",
+      "enabled": false,
+      "isSimulated": false,
+      "adapterType": "api",
+      "lastCheckedAt": null,
+      "lastLatencyMs": null,
+      "lastError": "Chave de API não configurada (não exigida para o modo demonstração).",
+      "usage": {
+        "requestsCount": 0,
+        "estimatedTokens": 0,
+        "isDemoMetric": false
+      },
+      "capabilities": {
+        "streaming": true,
+        "mentions": true,
+        "codeDiff": false,
+        "fileRead": false,
+        "fileWrite": false,
+        "mcpReady": false
+      }
+    }
+  ],
+  "conversations": [
+    {
+      "id": "conv-uniplus-arch",
+      "projectId": "proj-uniplus",
+      "title": "Revisão do Cache Isolado Multi-Tenant",
+      "mode": "review",
+      "participantIds": [
+        "agent-codex",
+        "agent-deepseek",
+        "agent-qwen",
+        "agent-copilot"
+      ],
+      "leaderAgentId": "agent-codex",
+      "useDeterministicOrchestrator": true,
+      "maxRounds": 4,
+      "currentRound": 2,
+      "isRunning": false,
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "conv-uniplus-debate",
+      "projectId": "proj-uniplus",
+      "title": "Debate: SQLite vs Event Log para Desktop",
+      "mode": "debate",
+      "participantIds": [
+        "agent-claude",
+        "agent-deepseek",
+        "agent-qwen"
+      ],
+      "leaderAgentId": "agent-claude",
+      "useDeterministicOrchestrator": true,
+      "maxRounds": 4,
+      "currentRound": 1,
+      "isRunning": false,
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "conv-btv-perf",
+      "projectId": "proj-btv",
+      "title": "Otimização do Manifesto HLS e Pré-carregamento",
+      "mode": "team",
+      "participantIds": [
+        "agent-qwen",
+        "agent-deepseek",
+        "agent-codex"
+      ],
+      "leaderAgentId": "agent-qwen",
+      "useDeterministicOrchestrator": true,
+      "maxRounds": 4,
+      "currentRound": 1,
+      "isRunning": false,
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "conv-playerflix-meeting",
+      "projectId": "proj-playerflix",
+      "title": "Reunião Técnica: Telemetria de Buffering",
+      "mode": "meeting",
+      "participantIds": [
+        "agent-claude",
+        "agent-copilot"
+      ],
+      "leaderAgentId": "agent-claude",
+      "useDeterministicOrchestrator": true,
+      "maxRounds": 3,
+      "currentRound": 0,
+      "isRunning": false,
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    }
+  ],
+  "messages": [
+    {
+      "messageId": "msg-seed-1",
+      "conversationId": "conv-uniplus-arch",
+      "taskId": "task-1",
+      "senderId": "user",
+      "senderName": "Você",
+      "senderRole": "user",
+      "recipientIds": [
+        "agent-codex",
+        "agent-deepseek",
+        "agent-qwen",
+        "agent-copilot"
+      ],
+      "parentMessageId": null,
+      "messageType": "user_message",
+      "content": "@Codex implemente uma camada de cache com isolamento por projeto para o UniPlus. @DeepSeek revise concorrência e segurança.",
+      "attachments": [],
+      "timestamp": "2026-12-04T08:11:48.954Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "human",
+        "provider": "User",
+        "isSimulated": false,
+        "mentions": [
+          "agent-codex",
+          "agent-deepseek"
+        ]
+      }
+    },
+    {
+      "messageId": "msg-seed-2",
+      "conversationId": "conv-uniplus-arch",
+      "taskId": "task-1",
+      "senderId": "agent-codex",
+      "senderName": "OpenAI Codex",
+      "senderRole": "agent",
+      "recipientIds": [
+        "agent-deepseek",
+        "user"
+      ],
+      "parentMessageId": "msg-seed-1",
+      "messageType": "review_request",
+      "content": "### Proposta de Implementação — Cache Isolado por Workspace\nCriei a estrutura base com chaves prefixadas por `projectId` e TTL configurável para atender à regra permanente do **UniPlus**.\n\n```typescript\nexport class ScopedWorkspaceCache<T> {\n  private entries = new Map<string, { value: T; expiresAt: number }>();\n  constructor(private readonly maxSize = 256, private readonly ttlMs = 60_000) {}\n\n  set(projectId: string, key: string, value: T): void {\n    const scopedKey = `${projectId}::${key}`;\n    if (this.entries.size >= this.maxSize) {\n      const oldest = this.entries.keys().next().value;\n      if (oldest) this.entries.delete(oldest);\n    }\n    this.entries.set(scopedKey, { value, expiresAt: Date.now() + this.ttlMs });\n  }\n}\n```\n\n@DeepSeek revise o comportamento de evicção e possíveis colisões de chave antes de enviarmos para testes.",
+      "attachments": [
+        {
+          "id": "att-seed-1",
+          "name": "ScopedWorkspaceCache.ts",
+          "kind": "code",
+          "path": "src/cache/ScopedWorkspaceCache.ts",
+          "language": "typescript",
+          "content": "export class ScopedWorkspaceCache<T> { /* ... */ }"
+        }
+      ],
+      "timestamp": "2026-12-04T08:12:48.954Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "codex-1",
+        "provider": "OpenAI",
+        "latencyMs": 640,
+        "tokensEstimated": 295,
+        "roundNumber": 1,
+        "collaborationMode": "review",
+        "isSimulated": true,
+        "mentions": [
+          "agent-deepseek"
+        ],
+        "references": [
+          {
+            "id": "ref-1",
+            "label": "Regra: Isolamento por tenant",
+            "sourceType": "rule",
+            "refId": "rule-u1"
+          }
+        ]
+      }
+    },
+    {
+      "messageId": "msg-seed-3",
+      "conversationId": "conv-uniplus-arch",
+      "taskId": "task-1",
+      "senderId": "agent-deepseek",
+      "senderName": "DeepSeek",
+      "senderRole": "agent",
+      "recipientIds": [
+        "agent-codex",
+        "agent-copilot",
+        "user"
+      ],
+      "parentMessageId": "msg-seed-2",
+      "messageType": "critique",
+      "content": "### Auditoria Técnica & Revisão Crítica (Somente Leitura)\nAnalisei a implementação do **OpenAI Codex** e identifiquei dois ajustes importantes:\n\n| Item Auditado | Severidade | Recomendação |\n| :--- | :--- | :--- |\n| Separador `::` em chaves | Média | Validar/escapar `::` no `projectId` para impedir colisão entre workspaces |\n| Evicção FIFO vs LRU | Alta | Promover chave acessada no `get()` com `delete` + `set` para preservar itens quentes |\n| Limite de memória | Baixa | Adicionar `clearProject(projectId)` para descarte determinístico |\n\n@Copilot após o ajuste, crie casos de teste cobrindo isolamento entre `UniPlus` e `BTV+`.",
+      "attachments": [],
+      "timestamp": "2026-12-04T08:13:48.954Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "deepseek-reasoner",
+        "provider": "DeepSeek",
+        "latencyMs": 710,
+        "tokensEstimated": 240,
+        "roundNumber": 2,
+        "collaborationMode": "review",
+        "isSimulated": true,
+        "mentions": [
+          "agent-copilot"
+        ],
+        "references": [
+          {
+            "id": "ref-2",
+            "label": "src/cache/ScopedWorkspaceCache.ts",
+            "sourceType": "file",
+            "refId": "file-u1"
+          }
+        ]
+      }
+    },
+    {
+      "messageId": "msg-seed-btv-1",
+      "conversationId": "conv-btv-perf",
+      "taskId": "task-4",
+      "senderId": "agent-qwen",
+      "senderName": "Qwen Code",
+      "senderRole": "agent",
+      "recipientIds": [
+        "agent-deepseek",
+        "agent-codex"
+      ],
+      "parentMessageId": null,
+      "messageType": "task_assignment",
+      "content": "### Plano de Otimização HLS — BTV+\nContexto isolado do projeto **BTV+**. Vamos reduzir o parsing redundante do manifesto mantendo p99 <= 120ms.",
+      "attachments": [],
+      "timestamp": "2026-12-04T07:45:48.954Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "qwen3-coder",
+        "provider": "Alibaba Cloud",
+        "latencyMs": 490,
+        "tokensEstimated": 112,
+        "roundNumber": 1,
+        "collaborationMode": "team",
+        "isSimulated": true
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-1",
+      "projectId": "proj-uniplus",
+      "conversationId": "conv-uniplus-arch",
+      "title": "Implementar ScopedWorkspaceCache com LRU real",
+      "description": "Garantir isolamento estrito de cache por projectId e promoção de recência em leituras.",
+      "column": "in_review",
+      "assigneeAgentId": "agent-codex",
+      "participantAgentIds": [
+        "agent-codex",
+        "agent-deepseek",
+        "agent-copilot"
+      ],
+      "dependencies": [],
+      "evidence": [
+        "Revisão concluída por DeepSeek com 3 recomendações",
+        "Diff anexado em Arquivos"
+      ],
+      "modifiedFiles": [
+        "src/cache/ScopedWorkspaceCache.ts"
+      ],
+      "progress": 75,
+      "resultSummary": "Aguardando aplicação da promoção LRU e suíte de testes.",
+      "priority": "high",
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "task-2",
+      "projectId": "proj-uniplus",
+      "conversationId": "conv-uniplus-arch",
+      "title": "Criar testes de isolamento entre projetos",
+      "description": "Validar com node:test que chaves de UniPlus nunca vazam para BTV+.",
+      "column": "testing",
+      "assigneeAgentId": "agent-copilot",
+      "participantAgentIds": [
+        "agent-copilot",
+        "agent-deepseek"
+      ],
+      "dependencies": [
+        "task-1"
+      ],
+      "evidence": [
+        "Cenários de borda mapeados"
+      ],
+      "modifiedFiles": [
+        "tests/cacheIsolation.test.ts"
+      ],
+      "progress": 50,
+      "resultSummary": "Casos de regressão em elaboração.",
+      "priority": "medium",
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "task-3",
+      "projectId": "proj-uniplus",
+      "conversationId": "conv-uniplus-arch",
+      "title": "Autorizar merge da branch feat/multi-tenant-cache",
+      "description": "Operação crítica de merge protegida por aprovação humana obrigatória.",
+      "column": "awaiting_approval",
+      "assigneeAgentId": "agent-claude",
+      "participantAgentIds": [
+        "agent-claude",
+        "agent-codex"
+      ],
+      "dependencies": [
+        "task-1",
+        "task-2"
+      ],
+      "evidence": [
+        "Diff revisado em worktree isolada"
+      ],
+      "modifiedFiles": [
+        "src/cache/ScopedWorkspaceCache.ts",
+        "src/services/tenantGuard.ts"
+      ],
+      "progress": 90,
+      "resultSummary": "Bloqueado aguardando autorização explícita do usuário.",
+      "priority": "critical",
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "task-4",
+      "projectId": "proj-btv",
+      "conversationId": "conv-btv-perf",
+      "title": "Benchmark de parsing HLS com alocação zero-copy",
+      "description": "Reduzir GC pauses no parser de manifesto para manter p99 <= 120ms.",
+      "column": "in_progress",
+      "assigneeAgentId": "agent-qwen",
+      "participantAgentIds": [
+        "agent-qwen",
+        "agent-deepseek"
+      ],
+      "dependencies": [],
+      "evidence": [
+        "Baseline atual: p99 138ms (dados de demonstração)"
+      ],
+      "modifiedFiles": [
+        "src/hls/manifestParser.ts"
+      ],
+      "progress": 45,
+      "resultSummary": "Protótipo de scanner por índice em teste.",
+      "priority": "high",
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "task-5",
+      "projectId": "proj-uniplus",
+      "conversationId": null,
+      "title": "Especificar esquema SQLite para histórico desktop",
+      "description": "Modelar tabelas de conversas, mensagens, auditoria e índices de busca para Electron.",
+      "column": "planning",
+      "assigneeAgentId": "agent-claude",
+      "participantAgentIds": [
+        "agent-claude",
+        "agent-qwen"
+      ],
+      "dependencies": [],
+      "evidence": [
+        "Contrato inicial documentado em DESKTOP_ROADMAP.md"
+      ],
+      "modifiedFiles": [],
+      "progress": 30,
+      "resultSummary": "Definição de migrações em andamento.",
+      "priority": "medium",
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "task-6",
+      "projectId": "proj-uniplus",
+      "conversationId": null,
+      "title": "Auditar permissões do adaptador CLI Windows 11",
+      "description": "Validar que argumentos CLI não aceitam injeção de shell.",
+      "column": "done",
+      "assigneeAgentId": "agent-deepseek",
+      "participantAgentIds": [
+        "agent-deepseek"
+      ],
+      "dependencies": [],
+      "evidence": [
+        "Guard de segurança verificado",
+        "Testes unitários aprovados"
+      ],
+      "modifiedFiles": [
+        "server/security/guard.ts"
+      ],
+      "progress": 100,
+      "resultSummary": "Aprovado sem ressalvas.",
+      "priority": "high",
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    }
+  ],
+  "memory": [
+    {
+      "id": "mem-1",
+      "projectId": "proj-uniplus",
+      "category": "architecture",
+      "title": "Protocolo interno neutro de fornecedor",
+      "summary": "Todas as mensagens entre agentes trafegam como ProtocolMessage normalizado independente da CLI ou API.",
+      "content": "Decisão consolidada: adaptadores convertem JSONL/SSE/stdout específicos em eventos padronizados do orquestrador central.",
+      "sourceRef": "AGENT_PROTOCOL.md",
+      "authorId": "agent-claude",
+      "authorName": "Claude Code",
+      "protectedRule": false,
+      "tags": [
+        "protocolo",
+        "adaptadores"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "mem-2",
+      "projectId": "proj-uniplus",
+      "category": "constraint",
+      "title": "Proibição de elevação automática de privilégios",
+      "summary": "Uma mensagem originada por outro agente nunca pode elevar as permissões efetivas do agente destinatário.",
+      "content": "Regra permanente protegida contra mutação autônoma. Exige validação determinística na borda do orquestrador.",
+      "sourceRef": "AGENTS.md",
+      "authorId": "user",
+      "authorName": "Administrador",
+      "protectedRule": true,
+      "tags": [
+        "segurança",
+        "permissões"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "mem-3",
+      "projectId": "proj-uniplus",
+      "category": "technical_decision",
+      "title": "Bloqueio exclusivo de escrita por arquivo (Worktree Lock)",
+      "summary": "Apenas um agente mantém lock de escrita por arquivo enquanto demais participantes auditam em somente leitura.",
+      "content": "Previne conflitos destrutivos durante colaborações simultâneas em Review Mode e Team Mode.",
+      "sourceRef": "conv-uniplus-arch",
+      "authorId": "agent-deepseek",
+      "authorName": "DeepSeek",
+      "protectedRule": false,
+      "tags": [
+        "git",
+        "worktree",
+        "concorrência"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "mem-4",
+      "projectId": "proj-btv",
+      "category": "constraint",
+      "title": "Meta de latência HLS BTV+",
+      "summary": "Parser de manifesto deve operar abaixo de 120ms p99 sem alocações temporárias excessivas.",
+      "content": "Memória isolada exclusivamente para o projeto BTV+. Não acessível a partir do UniPlus.",
+      "sourceRef": "README.md",
+      "authorId": "agent-qwen",
+      "authorName": "Qwen Code",
+      "protectedRule": true,
+      "tags": [
+        "performance",
+        "hls"
+      ],
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    }
+  ],
+  "approvals": [
+    {
+      "id": "appr-1",
+      "projectId": "proj-uniplus",
+      "conversationId": "conv-uniplus-arch",
+      "messageId": "msg-seed-3",
+      "requestedByAgentId": "agent-codex",
+      "requestedByAgentName": "OpenAI Codex",
+      "actionType": "write_files",
+      "title": "Aplicar revisão LRU em ScopedWorkspaceCache.ts",
+      "description": "Incorpora a promoção de chave no get() e escape de delimitador recomendada por DeepSeek.",
+      "targetPath": "src/cache/ScopedWorkspaceCache.ts",
+      "proposedDiff": "--- a/src/cache/ScopedWorkspaceCache.ts\n+++ b/src/cache/ScopedWorkspaceCache.ts\n@@ -8,6 +8,15 @@ export class ScopedWorkspaceCache<T> {\n+  get(projectId: string, key: string): T | undefined {\n+    const scopedKey = `${encodeURIComponent(projectId)}::${key}`;\n+    const entry = this.entries.get(scopedKey);\n+    if (!entry || entry.expiresAt < Date.now()) {\n+      this.entries.delete(scopedKey);\n+      return undefined;\n+    }\n+    // LRU touch\n+    this.entries.delete(scopedKey);\n+    this.entries.set(scopedKey, entry);\n+    return entry.value;\n+  }",
+      "status": "pending",
+      "createdAt": "2026-12-04T08:25:48.954Z"
+    }
+  ],
+  "files": [
+    {
+      "id": "file-u1",
+      "projectId": "proj-uniplus",
+      "path": "src/cache/ScopedWorkspaceCache.ts",
+      "language": "typescript",
+      "previousContent": "export class ScopedWorkspaceCache<T> {\n  private entries = new Map<string, { value: T; expiresAt: number }>();\n\n  constructor(private readonly maxSize = 256, private readonly ttlMs = 60_000) {}\n\n  set(projectId: string, key: string, value: T): void {\n    const scopedKey = `${projectId}::${key}`;\n    this.entries.set(scopedKey, { value, expiresAt: Date.now() + this.ttlMs });\n  }\n}\n",
+      "content": "export class ScopedWorkspaceCache<T> {\n  private entries = new Map<string, { value: T; expiresAt: number }>();\n\n  constructor(private readonly maxSize = 256, private readonly ttlMs = 60_000) {}\n\n  private buildKey(projectId: string, key: string): string {\n    return `${encodeURIComponent(projectId)}::${key}`;\n  }\n\n  get(projectId: string, key: string): T | undefined {\n    const scopedKey = this.buildKey(projectId, key);\n    const entry = this.entries.get(scopedKey);\n    if (!entry || entry.expiresAt < Date.now()) {\n      this.entries.delete(scopedKey);\n      return undefined;\n    }\n    this.entries.delete(scopedKey);\n    this.entries.set(scopedKey, entry);\n    return entry.value;\n  }\n\n  set(projectId: string, key: string, value: T): void {\n    const scopedKey = this.buildKey(projectId, key);\n    if (this.entries.size >= this.maxSize) {\n      const oldest = this.entries.keys().next().value;\n      if (oldest) this.entries.delete(oldest);\n    }\n    this.entries.set(scopedKey, { value, expiresAt: Date.now() + this.ttlMs });\n  }\n}\n",
+      "branch": "feat/multi-tenant-cache",
+      "worktreePath": ".nexus-worktrees/codex-cache",
+      "writeLockAgentId": "agent-codex",
+      "reviewingAgentIds": [
+        "agent-deepseek",
+        "agent-copilot"
+      ],
+      "lastModifiedBy": "OpenAI Codex (Simulação)",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "file-u2",
+      "projectId": "proj-uniplus",
+      "path": "src/services/tenantGuard.ts",
+      "language": "typescript",
+      "previousContent": "export function assertTenantScope(projectId: string): void {\n  if (!projectId) throw new Error('Missing projectId');\n}\n",
+      "content": "export function assertTenantScope(projectId: string, allowedIds: Set<string>): void {\n  if (!projectId || !allowedIds.has(projectId)) {\n    throw new Error(`Unauthorized workspace scope: ${projectId}`);\n  }\n}\n",
+      "branch": "feat/multi-tenant-cache",
+      "worktreePath": ".nexus-worktrees/codex-cache",
+      "writeLockAgentId": null,
+      "reviewingAgentIds": [
+        "agent-deepseek"
+      ],
+      "lastModifiedBy": "DeepSeek (Auditado)",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    },
+    {
+      "id": "file-b1",
+      "projectId": "proj-btv",
+      "path": "src/hls/manifestParser.ts",
+      "language": "typescript",
+      "previousContent": "export function parseManifest(raw: string): string[] {\n  return raw.split('\\n').filter((line) => line.endsWith('.ts'));\n}\n",
+      "content": "export function parseManifest(raw: string): string[] {\n  const segments: string[] = [];\n  let start = 0;\n  while (start < raw.length) {\n    const end = raw.indexOf('\\n', start);\n    const line = (end === -1 ? raw.slice(start) : raw.slice(start, end)).trim();\n    if (line.endsWith('.ts') || line.endsWith('.m4s')) segments.push(line);\n    if (end === -1) break;\n    start = end + 1;\n  }\n  return segments;\n}\n",
+      "branch": "perf/hls-buffer-tuning",
+      "worktreePath": ".nexus-worktrees/qwen-hls",
+      "writeLockAgentId": "agent-qwen",
+      "reviewingAgentIds": [
+        "agent-deepseek"
+      ],
+      "lastModifiedBy": "Qwen Code (Simulação)",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
+    }
+  ],
+  "terminals": [
+    {
+      "id": "term-uniplus-1",
+      "projectId": "proj-uniplus",
+      "title": "Workspace Verification · UniPlus",
+      "cwd": "C:\\Workspaces\\UniPlus",
+      "mode": "web_sandbox_preview",
+      "lines": [
+        {
+          "id": "tl-1",
+          "timestamp": "2026-12-04T08:25:48.954Z",
+          "stream": "system",
+          "text": "[Cypreste AI Nexus] Ambiente Web Cloud ativo. Comandos reais de SO e CLIs locais executam via Local Agent Bridge no Desktop Windows 11."
+        },
+        {
+          "id": "tl-2",
+          "timestamp": "2026-12-04T08:25:48.954Z",
+          "stream": "stdout",
+          "text": "$ git status --short  (preview demonstrativo)\n M src/cache/ScopedWorkspaceCache.ts\n M src/services/tenantGuard.ts"
+        }
+      ]
+    },
+    {
+      "id": "term-btv-1",
+      "projectId": "proj-btv",
+      "title": "HLS Benchmark · BTV+",
+      "cwd": "C:\\Workspaces\\BTV-Plus",
+      "mode": "web_sandbox_preview",
+      "lines": [
+        {
+          "id": "tl-b1",
+          "timestamp": "2026-12-04T08:25:48.954Z",
+          "stream": "system",
+          "text": "[Cypreste AI Nexus] Sessão de terminal isolada para BTV+ (pré-visualização web)."
+        }
+      ]
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "audit-1",
+      "projectId": "proj-uniplus",
+      "timestamp": "2026-12-04T08:10:48.954Z",
+      "actor": "Orquestrador Central",
+      "action": "workspace.initialized",
+      "severity": "info",
+      "details": "Sessão web iniciada com adaptadores de simulação claramente sinalizados e contratos reais preservados."
+    },
+    {
+      "id": "audit-2",
+      "projectId": "proj-uniplus",
+      "timestamp": "2026-12-04T08:13:48.954Z",
+      "actor": "Security Guard",
+      "action": "approval.gate_triggered",
+      "severity": "warning",
+      "details": "Escrita proposta em src/cache/ScopedWorkspaceCache.ts encaminhada para aprovação humana."
+    }
+  ],
+  "queue": [],
+  "settings": {
+    "language": "pt-BR",
+    "theme": "dark",
+    "coordinatorAgentId": "agent-claude",
+    "useDeterministicByDefault": true,
+    "defaultModel": "codex-1",
+    "maxRounds": 4,
+    "timeoutMs": 30000,
+    "maxConcurrency": 3,
+    "tokenBudgetPerSession": 120000,
+    "authorizedDirectories": [
+      "C:\\Workspaces\\UniPlus",
+      "C:\\Workspaces\\BTV-Plus",
+      "C:\\Workspaces\\PlayerFlix"
+    ],
+    "defaultPermissions": [
+      "chat_only",
+      "read_files"
+    ],
+    "requireApprovalForWrite": true,
+    "requireApprovalForMergeDeploy": true,
+    "requireApprovalForCommands": true,
+    "historyRetentionDays": 90
+  },
+  "queuesByConversation": {}
+}

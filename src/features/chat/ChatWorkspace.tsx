@@ -303,11 +303,25 @@ export function ChatWorkspace() {
             {/* Conversation Control Header */}
             <div className="shrink-0 border-b border-border-subtle bg-bg-secondary/75 backdrop-blur-md px-5 py-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-text-primary truncate">{activeConversation.title}</h2>
-                  <p className="text-xs text-text-secondary truncate">
-                    {activeProject.name} · {MODE_LABELS[language][activeConversation.mode].desc}
-                  </p>
+                <div className="min-w-0 flex items-center gap-2">
+                  <select
+                    aria-label={t(language, 'Selecionar sala', 'Select room')}
+                    value={activeConversation.id}
+                    onChange={(e) => setActiveConversationId(e.target.value)}
+                    className="md:hidden h-8 px-2 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary max-w-[180px]"
+                  >
+                    {projectConversations.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-text-primary truncate">{activeConversation.title}</h2>
+                    <p className="text-xs text-text-secondary truncate">
+                      {activeProject.name} · {MODE_LABELS[language][activeConversation.mode].desc}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -659,26 +673,52 @@ export function ChatWorkspace() {
 
                 {sendError && <p className="text-xs text-status-error">{sendError}</p>}
 
-                {/* Quick mention shortcuts */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-secondary">
-                  <span>{t(language, 'Mencionar:', 'Mention:')}</span>
-                  {participatingAgents.slice(0, 5).map((ag) => (
+                {/* Quick mention shortcuts & collaboration templates */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-secondary">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>{t(language, 'Mencionar:', 'Mention:')}</span>
+                    {participatingAgents.slice(0, 5).map((ag) => (
+                      <button
+                        key={ag.id}
+                        type="button"
+                        onClick={() => setDraft((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@${ag.slug} `)}
+                        className="font-mono text-accent-light hover:underline cursor-pointer"
+                      >
+                        @{ag.slug}
+                      </button>
+                    ))}
                     <button
-                      key={ag.id}
                       type="button"
-                      onClick={() => setDraft((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@${ag.slug} `)}
-                      className="font-mono text-accent-light hover:underline cursor-pointer"
+                      onClick={() => setDraft((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@todos `)}
+                      className="font-mono text-text-secondary hover:text-text-primary hover:underline cursor-pointer"
                     >
-                      @{ag.slug}
+                      @todos
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setDraft((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@todos `)}
-                    className="font-mono text-text-secondary hover:text-text-primary hover:underline cursor-pointer"
-                  >
-                    @todos
-                  </button>
+                  </div>
+
+                  <div className="hidden sm:flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await updateConversation(activeConversation.id, { mode: 'debate' });
+                        setDraft('@todos debatam SQLite local vs persistência distribuída para o Desktop Windows 11.');
+                      }}
+                      className="text-text-secondary hover:text-text-primary underline-offset-2 hover:underline cursor-pointer"
+                    >
+                      {t(language, 'Testar Debate', 'Try Debate')}
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await updateConversation(activeConversation.id, { mode: 'autonomous' });
+                        setDraft('@todos preparem patch seguro com aprovação humana para validação de permissões.');
+                      }}
+                      className="text-text-secondary hover:text-text-primary underline-offset-2 hover:underline cursor-pointer"
+                    >
+                      {t(language, 'Testar Autônomo', 'Try Autonomous')}
+                    </button>
+                  </div>
                 </div>
 
                 <form onSubmit={handleSend} className="flex items-end gap-2.5">

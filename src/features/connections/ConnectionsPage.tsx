@@ -185,8 +185,8 @@ export function ConnectionsPage() {
           <p className="text-xs text-text-secondary mt-1">
             {t(
               language,
-              'Cadastre, edite, teste e gerencie integrações CLI, API, SDK, MCP e extensões de IDE. Conexões simuladas são sempre identificadas explicitamente e nunca exibidas como conexões reais.',
-              'Register, edit, test, and manage CLI, API, SDK, MCP, and IDE extension integrations. Simulated connections are always explicitly labeled and never disguised as real connections.'
+              'Cadastre múltiplas conexões e modelos por fornecedor com adaptadores isolados. Simulações são sempre identificadas; contratos reais de CLI/IDE aguardam o Desktop Bridge Windows 11.',
+              'Register multiple connections and models per provider with isolated adapter instances. Simulations are always explicitly labeled; real CLI/IDE contracts await the Windows 11 Desktop Bridge.'
             )}
           </p>
         </div>
@@ -277,6 +277,20 @@ export function ConnectionsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void updateAgent(agent.id, {
+                      isSimulated: !agent.isSimulated,
+                      enabled: true,
+                    })
+                  }
+                  className="h-8 px-3 rounded-lg border border-border-subtle text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  {agent.isSimulated
+                    ? t(language, 'Mudar p/ contrato real', 'Switch to real contract')
+                    : t(language, 'Usar em Simulação', 'Use in Simulation')}
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleTest(agent)}

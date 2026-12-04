@@ -6,6 +6,7 @@ import type {
   ConversationRoom,
   KanbanTask,
   MemoryEntry,
+  PermissionKey,
   ProjectDocument,
   ProjectRule,
   ProjectWorkspace,
@@ -15,6 +16,18 @@ import { adapterRegistry } from '../adapters/registry';
 import { CentralOrchestrator } from '../orchestration/engine';
 import { nexusStore } from '../persistence/store';
 import { sanitizeText, validateCommandInput } from '../security/guard';
+import {
+  validateCreateAgentBody,
+  validateCreateConversationBody,
+  validateCreateProjectBody,
+  validateMemoryBody,
+  validatePermissionsArray,
+  validateSendMessageBody,
+  validateSettingsPatchBody,
+  validateTaskBody,
+  validateUpdateAgentBody,
+  validateUpdateConversationBody,
+} from '../security/schemas';
 
 export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (event: WsEvent) => void) {
   const router = express.Router();
@@ -24,8 +37,48 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
     res.json(nexusStore.getSnapshot());
   });
 
+  // Explicit platform capabilities matrix: Real vs Simulated vs Planned (Desktop Windows 11)
+  router.get('/capabilities', (_req, res) => {
+    res.json({
+      runtime: nexusStore.getSnapshot().environment,
+      real: [
+        'Orquestrador central orientado a eventos com filas independentes por conversa',
+        'Roteamento dinâmico entre agentes (@menções, revisão e pedido de ajuda) com prevenção de loops',
+        'Controle global de concorrência (maxConcurrency), cancelamento efetivo e timeout',
+        'Fluxo verificável de aprovação humana com pausa em checkpoint e retomada condicional',
+        'Validação por schema em endpoints REST e frames WebSocket + autenticação local pronta para Desktop',
+        'Persistência atômica assíncrona com debounce (.tmp + backup .bak + flush no encerramento)',
+        'Isolamento estrito de contexto, memória e regras permanentes por projeto',
+        'Registro multi-instância de adaptadores suportando múltiplas conexões e modelos por fornecedor',
+      ],
+      simulated: [
+        'Adaptadores de demonstração Web (SimulatedAgentAdapter) sem dependência de APIs pagas ou CLIs locais',
+        'Métricas de consumo de tokens e latência marcadas explicitamente como Demonstração quando simuladas',
+        'Preview de terminal em sandbox web (valida comandos via Security Guard sem executar no SO hospedeiro)',
+      ],
+      plannedDesktopWindows11: [
+        'Descoberta automática e execução real de CLIs locais (Codex, Claude Code, Qwen Code, Gemini CLI, Cline, Roo Code, OpenCode)',
+        'Electron Local Agent Bridge sobre 127.0.0.1 com token efêmero de sessão por inicialização',
+        'Persistência nativa em SQLite (better-sqlite3) substituindo o snapshot JSON atômico',
+        'Armazenamento de credenciais no Windows Credential Manager / DPAPI',
+        'Checkout real de Git Worktree por agente e transporte MCP nativo',
+      ],
+    });
+  });
+
+  // Provider adapter catalog (multi-instance registry)
+  router.get('/providers', (_req, res) => {
+    res.json({
+      providers: adapterRegistry.listProviders(),
+      activeAdapterInstances: adapterRegistry.getActiveInstanceCount(),
+    });
+  });
+
   // Reset demo data
   router.post('/state/reset', (_req, res) => {
+    for (const conv of nexusStore.getSnapshot().conversations) {
+      orchestrator.cancelConversation(conv.id, 'replaced');
+    }
     const snap = nexusStore.resetToSeed();
     broadcast({ type: 'state:init', payload: snap });
     res.json(snap);
@@ -39,51 +92,65 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
 
   // --- Agents & Connections ---
   router.post('/agents', (req, res) => {
-    const body = req.body ?? {};
-    const name = sanitizeText(body.name, 80);
-    if (!name) {
-      res.status(400).json({ error: 'Nome do agente é obrigatório.' });
+    const check = validateCreateAgentBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload inválido.', details: check.errors });
       return;
     }
+    const body = check.data as Record<string, any>;
+    const name = sanitizeText(body.name, 80);
     const slug = sanitizeText(body.slug || name.replace(/[^a-zA-Z0-9]/g, ''), 40) || `Agent${Date.now()}`;
     const isSimulated = Boolean(body.isSimulated);
-    const adapterType = isSimulated ? 'mock' : body.adapterType || 'custom';
+    const integrationType = body.integrationType || 'Custom';
+    const adapterType = isSimulated
+      ? 'mock'
+      : integrationType === 'CLI'
+        ? 'cli'
+        : integrationType === 'API'
+          ? 'api'
+          : integrationType === 'SDK'
+            ? 'sdk'
+            : 'custom';
+    const validatedPerms = body.permissions !== undefined ? validatePermissionsArray(body.permissions) : null;
+    const permissions: PermissionKey[] =
+      validatedPerms && validatedPerms.length > 0 ? validatedPerms : ['chat_only'];
 
     const agent: AgentConnection = {
-      id: body.id || `agent-${crypto.randomUUID().slice(0, 8)}`,
+      id: typeof body.id === 'string' && body.id.trim() ? sanitizeText(body.id, 60) : `agent-${crypto.randomUUID().slice(0, 8)}`,
       slug,
       name,
       logoCode: sanitizeText(body.logoCode || name.slice(0, 2).toUpperCase(), 3) || 'AG',
-      accentColor: typeof body.accentColor === 'string' ? body.accentColor : '#528DCC',
+      accentColor: typeof body.accentColor === 'string' ? body.accentColor.slice(0, 20) : '#528DCC',
       provider: sanitizeText(body.provider || 'Personalizado', 60),
       model: sanitizeText(body.model || 'custom-model', 80),
-      integrationType: body.integrationType || 'Custom',
+      integrationType,
       executablePath: sanitizeText(body.executablePath || '', 260),
       customArgs: sanitizeText(body.customArgs || '', 260),
       workingDirectory: sanitizeText(body.workingDirectory || '', 260),
       authMethod: isSimulated ? 'simulation_demo' : body.authMethod || 'local_socket',
-      permissions: Array.isArray(body.permissions) && body.permissions.length > 0 ? body.permissions : ['chat_only'],
+      permissions: [...permissions],
       specialty: sanitizeText(body.specialty || 'Agente Especialista', 100),
       description: sanitizeText(body.description || 'Agente personalizado adicionado ao catálogo modular.', 300),
-      status: isSimulated ? 'simulation' : body.integrationType === 'CLI' ? 'not_installed' : 'disconnected',
+      status: isSimulated ? 'simulation' : integrationType === 'CLI' ? 'not_installed' : 'disconnected',
       enabled: body.enabled !== false,
       isSimulated,
       adapterType,
       lastCheckedAt: null,
       lastLatencyMs: null,
-      lastError: isSimulated ? null : 'Conexão real ainda não testada ou bridge local indisponível.',
+      lastError: isSimulated ? null : 'Conexão real ainda não testada ou bridge local indisponível no ambiente cloud.',
       usage: { requestsCount: 0, estimatedTokens: 0, isDemoMetric: isSimulated },
       capabilities: {
         streaming: true,
         mentions: true,
         codeDiff: Boolean(body.capabilities?.codeDiff ?? true),
-        fileRead: Array.isArray(body.permissions) ? body.permissions.includes('read_files') : false,
-        fileWrite: Array.isArray(body.permissions) ? body.permissions.includes('write_files') : false,
-        mcpReady: body.integrationType === 'MCP',
+        fileRead: permissions.includes('read_files'),
+        fileWrite: permissions.includes('write_files'),
+        mcpReady: integrationType === 'MCP',
       },
     };
 
     nexusStore.upsertAgent(agent);
+    adapterRegistry.invalidate(agent.id);
     nexusStore.addAuditLog({
       id: `audit-${crypto.randomUUID().slice(0, 8)}`,
       projectId: null,
@@ -91,7 +158,7 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       actor: 'Usuário',
       action: 'connection.saved',
       severity: 'info',
-      details: `Conexão "${agent.name}" (${agent.isSimulated ? 'Simulação' : agent.integrationType}) salva.`,
+      details: `Conexão "${agent.name}" (${agent.provider} / ${agent.model} · ${agent.isSimulated ? 'Simulação' : agent.integrationType}) salva.`,
     });
     broadcast({ type: 'state:sync', payload: { agents: nexusStore.getAgents(), auditLogs: nexusStore.getSnapshot().auditLogs } });
     res.status(201).json(agent);
@@ -103,33 +170,60 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       res.status(404).json({ error: 'Agente não encontrado.' });
       return;
     }
-    const body = req.body ?? {};
+    const check = validateUpdateAgentBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload inválido.', details: check.errors });
+      return;
+    }
+    const body = check.data as Record<string, any>;
     const isSimulated = typeof body.isSimulated === 'boolean' ? body.isSimulated : existing.isSimulated;
     const integrationType = body.integrationType ?? existing.integrationType;
+    const nextPermissions =
+      body.permissions !== undefined ? validatePermissionsArray(body.permissions) ?? existing.permissions : existing.permissions;
+
     const updated: AgentConnection = {
       ...existing,
-      ...body,
-      id: existing.id,
-      name: body.name ? sanitizeText(body.name, 80) : existing.name,
-      slug: body.slug ? sanitizeText(body.slug, 40) : existing.slug,
+      name: body.name !== undefined ? sanitizeText(body.name, 80) : existing.name,
+      slug: body.slug !== undefined ? sanitizeText(body.slug, 40) : existing.slug,
+      logoCode: body.logoCode !== undefined ? sanitizeText(body.logoCode, 3) : existing.logoCode,
       provider: body.provider !== undefined ? sanitizeText(body.provider, 60) : existing.provider,
       model: body.model !== undefined ? sanitizeText(body.model, 80) : existing.model,
+      integrationType,
       executablePath: body.executablePath !== undefined ? sanitizeText(body.executablePath, 260) : existing.executablePath,
       customArgs: body.customArgs !== undefined ? sanitizeText(body.customArgs, 260) : existing.customArgs,
       workingDirectory: body.workingDirectory !== undefined ? sanitizeText(body.workingDirectory, 260) : existing.workingDirectory,
+      authMethod: body.authMethod !== undefined ? body.authMethod : existing.authMethod,
+      permissions: nextPermissions,
       specialty: body.specialty !== undefined ? sanitizeText(body.specialty, 100) : existing.specialty,
+      description: body.description !== undefined ? sanitizeText(body.description, 300) : existing.description,
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : existing.enabled,
       isSimulated,
-      adapterType: isSimulated ? 'mock' : integrationType === 'CLI' ? 'cli' : integrationType === 'API' ? 'api' : integrationType === 'SDK' ? 'sdk' : 'custom',
+      adapterType: isSimulated
+        ? 'mock'
+        : integrationType === 'CLI'
+          ? 'cli'
+          : integrationType === 'API'
+            ? 'api'
+            : integrationType === 'SDK'
+              ? 'sdk'
+              : 'custom',
       status: isSimulated
         ? 'simulation'
         : existing.status === 'simulation'
           ? integrationType === 'CLI'
             ? 'not_installed'
             : 'disconnected'
-          : body.status ?? existing.status,
+          : existing.status,
+      capabilities: {
+        ...existing.capabilities,
+        fileRead: nextPermissions.includes('read_files'),
+        fileWrite: nextPermissions.includes('write_files'),
+        mcpReady: integrationType === 'MCP',
+      },
     };
 
     nexusStore.upsertAgent(updated);
+    adapterRegistry.invalidate(updated.id);
     broadcast({ type: 'state:sync', payload: { agents: nexusStore.getAgents() } });
     res.json(updated);
   });
@@ -140,6 +234,7 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       res.status(404).json({ error: 'Agente não encontrado.' });
       return;
     }
+    adapterRegistry.invalidate(req.params.id);
     broadcast({
       type: 'state:sync',
       payload: { agents: nexusStore.getAgents(), conversations: nexusStore.getSnapshot().conversations },
@@ -180,12 +275,14 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
 
   // --- Projects ---
   router.post('/projects', (req, res) => {
-    const body = req.body ?? {};
-    const name = sanitizeText(body.name, 80);
-    if (!name) {
-      res.status(400).json({ error: 'Nome do projeto é obrigatório.' });
+    const check = validateCreateProjectBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload inválido.', details: check.errors });
       return;
     }
+    const body = check.data as Record<string, any>;
+    const name = sanitizeText(body.name, 80);
+    const validatedPerms = body.permissions !== undefined ? validatePermissionsArray(body.permissions) : null;
     const now = new Date().toISOString();
     const project: ProjectWorkspace = {
       id: `proj-${crypto.randomUUID().slice(0, 8)}`,
@@ -195,7 +292,7 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       gitRepository: sanitizeText(body.gitRepository || '', 260),
       activeBranch: sanitizeText(body.activeBranch || 'main', 80),
       availableAgentIds: Array.isArray(body.availableAgentIds)
-        ? body.availableAgentIds
+        ? body.availableAgentIds.filter((id: unknown): id is string => typeof id === 'string')
         : nexusStore.getAgents().filter((a) => a.enabled).slice(0, 4).map((a) => a.id),
       permanentRules: [
         {
@@ -207,7 +304,7 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
         },
       ],
       documents: [],
-      permissions: Array.isArray(body.permissions) ? body.permissions : ['chat_only', 'read_files'],
+      permissions: validatedPerms && validatedPerms.length > 0 ? validatedPerms : ['chat_only', 'read_files'],
       createdAt: now,
       updatedAt: now,
     };
@@ -276,26 +373,36 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
 
   // --- Conversations ---
   router.post('/conversations', (req, res) => {
-    const body = req.body ?? {};
-    const project = nexusStore.getProject(body.projectId);
+    const check = validateCreateConversationBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload inválido.', details: check.errors });
+      return;
+    }
+    const data = check.data;
+    const project = nexusStore.getProject(data.projectId);
     if (!project) {
       res.status(400).json({ error: 'Projeto inválido.' });
       return;
     }
-    const title = sanitizeText(body.title || 'Nova sala colaborativa', 120);
-    const participantIds: string[] = Array.isArray(body.participantIds) ? body.participantIds : [];
+    // Filter participantIds strictly against registered agents
+    const validAgentIds = new Set(nexusStore.getAgents().map((a) => a.id));
+    const filteredParticipants = data.participantIds.filter((id) => validAgentIds.has(id));
     const now = new Date().toISOString();
     const conv: ConversationRoom = {
       id: `conv-${crypto.randomUUID().slice(0, 8)}`,
       projectId: project.id,
-      title,
-      mode: (body.mode as CollaborationMode) || 'conversation',
-      participantIds,
-      leaderAgentId: body.leaderAgentId ?? participantIds[0] ?? null,
-      useDeterministicOrchestrator: body.useDeterministicOrchestrator !== false,
-      maxRounds: Number(body.maxRounds) || nexusStore.getSnapshot().settings.maxRounds,
+      title: sanitizeText(data.title, 120),
+      mode: data.mode,
+      participantIds: filteredParticipants,
+      leaderAgentId:
+        data.leaderAgentId && filteredParticipants.includes(data.leaderAgentId)
+          ? data.leaderAgentId
+          : filteredParticipants[0] ?? null,
+      useDeterministicOrchestrator: data.useDeterministicOrchestrator,
+      maxRounds: data.maxRounds ?? nexusStore.getSnapshot().settings.maxRounds,
       currentRound: 0,
       isRunning: false,
+      pausedForApprovalId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -310,13 +417,28 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       res.status(404).json({ error: 'Conversa não encontrada.' });
       return;
     }
-    const body = req.body ?? {};
+    const check = validateUpdateConversationBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload inválido.', details: check.errors });
+      return;
+    }
+    const body = check.data as Record<string, any>;
+    const validAgentIds = new Set(nexusStore.getAgents().map((a) => a.id));
+    const nextParticipants = Array.isArray(body.participantIds)
+      ? body.participantIds.filter((id: string) => validAgentIds.has(id))
+      : existing.participantIds;
+
     const updated: ConversationRoom = {
       ...existing,
       title: body.title ? sanitizeText(body.title, 120) : existing.title,
-      mode: body.mode ?? existing.mode,
-      participantIds: Array.isArray(body.participantIds) ? body.participantIds : existing.participantIds,
-      leaderAgentId: body.leaderAgentId !== undefined ? body.leaderAgentId : existing.leaderAgentId,
+      mode: (body.mode as CollaborationMode) ?? existing.mode,
+      participantIds: nextParticipants,
+      leaderAgentId:
+        body.leaderAgentId !== undefined
+          ? body.leaderAgentId && nextParticipants.includes(body.leaderAgentId)
+            ? body.leaderAgentId
+            : null
+          : existing.leaderAgentId,
       useDeterministicOrchestrator:
         typeof body.useDeterministicOrchestrator === 'boolean'
           ? body.useDeterministicOrchestrator
@@ -341,18 +463,24 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       payload: {
         conversations: nexusStore.getSnapshot().conversations,
         messages: nexusStore.getSnapshot().messages,
+        queue: nexusStore.getSnapshot().queue,
       },
     });
     res.json({ deleted: true });
   });
 
   router.post('/conversations/:id/messages', async (req, res) => {
+    const check = validateSendMessageBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Mensagem inválida.', details: check.errors });
+      return;
+    }
     try {
       const result = await orchestrator.handleUserMessage({
         conversationId: req.params.id,
-        content: req.body?.content ?? '',
-        attachments: Array.isArray(req.body?.attachments) ? req.body.attachments : [],
-        targetAgentIds: Array.isArray(req.body?.targetAgentIds) ? req.body.targetAgentIds : undefined,
+        content: check.data.content,
+        attachments: check.data.attachments as any[],
+        targetAgentIds: check.data.targetAgentIds,
       });
       res.status(201).json(result);
     } catch (err) {
@@ -361,27 +489,36 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
   });
 
   router.post('/conversations/:id/cancel', (req, res) => {
-    const cancelled = orchestrator.cancelConversation(req.params.id);
+    const conv = nexusStore.getConversation(req.params.id);
+    if (!conv) {
+      res.status(404).json({ error: 'Conversa não encontrada.' });
+      return;
+    }
+    const cancelled = orchestrator.cancelConversation(req.params.id, 'user');
     res.json({ cancelled });
   });
 
   // --- Tasks (Kanban) ---
   router.post('/tasks', (req, res) => {
-    const body = req.body ?? {};
-    const title = sanitizeText(body.title, 140);
-    if (!title || !body.projectId) {
-      res.status(400).json({ error: 'Título e projeto são obrigatórios.' });
+    const check = validateTaskBody(req.body, true);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload de tarefa inválido.', details: check.errors });
+      return;
+    }
+    const body = check.data as Record<string, any>;
+    if (!nexusStore.getProject(body.projectId)) {
+      res.status(400).json({ error: 'Projeto da tarefa não encontrado.' });
       return;
     }
     const now = new Date().toISOString();
     const task: KanbanTask = {
       id: `task-${crypto.randomUUID().slice(0, 8)}`,
       projectId: body.projectId,
-      conversationId: body.conversationId ?? null,
-      title,
+      conversationId: typeof body.conversationId === 'string' ? body.conversationId : null,
+      title: sanitizeText(body.title, 140),
       description: sanitizeText(body.description || '', 800),
       column: body.column || 'pending',
-      assigneeAgentId: body.assigneeAgentId ?? null,
+      assigneeAgentId: typeof body.assigneeAgentId === 'string' ? body.assigneeAgentId : null,
       participantAgentIds: Array.isArray(body.participantAgentIds) ? body.participantAgentIds : [],
       dependencies: Array.isArray(body.dependencies) ? body.dependencies : [],
       evidence: Array.isArray(body.evidence) ? body.evidence : [],
@@ -403,13 +540,21 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       res.status(404).json({ error: 'Tarefa não encontrada.' });
       return;
     }
-    const body = req.body ?? {};
+    const check = validateTaskBody(req.body, false);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Atualização de tarefa inválida.', details: check.errors });
+      return;
+    }
+    const body = check.data as Record<string, any>;
     const updated: KanbanTask = {
       ...existing,
-      ...body,
-      id: existing.id,
-      title: body.title ? sanitizeText(body.title, 140) : existing.title,
+      title: body.title !== undefined ? sanitizeText(body.title, 140) : existing.title,
       description: body.description !== undefined ? sanitizeText(body.description, 800) : existing.description,
+      column: body.column ?? existing.column,
+      assigneeAgentId: body.assigneeAgentId !== undefined ? body.assigneeAgentId : existing.assigneeAgentId,
+      priority: body.priority ?? existing.priority,
+      progress: body.progress !== undefined ? Number(body.progress) : existing.progress,
+      resultSummary: body.resultSummary !== undefined ? sanitizeText(body.resultSummary, 500) : existing.resultSummary,
       updatedAt: new Date().toISOString(),
     };
     nexusStore.upsertTask(updated);
@@ -429,10 +574,14 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
 
   // --- Shared Memory ---
   router.post('/memory', (req, res) => {
-    const body = req.body ?? {};
-    const title = sanitizeText(body.title, 140);
-    if (!title || !body.projectId) {
-      res.status(400).json({ error: 'Título e projeto são obrigatórios.' });
+    const check = validateMemoryBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Payload de memória inválido.', details: check.errors });
+      return;
+    }
+    const body = check.data as Record<string, any>;
+    if (!nexusStore.getProject(body.projectId)) {
+      res.status(400).json({ error: 'Projeto da memória não encontrado.' });
       return;
     }
     const now = new Date().toISOString();
@@ -440,7 +589,7 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       id: `mem-${crypto.randomUUID().slice(0, 8)}`,
       projectId: body.projectId,
       category: body.category || 'technical_decision',
-      title,
+      title: sanitizeText(body.title, 140),
       summary: sanitizeText(body.summary || '', 300),
       content: sanitizeText(body.content || '', 4000),
       sourceRef: sanitizeText(body.sourceRef || 'Manual', 120),
@@ -475,7 +624,7 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
   router.post('/approvals/:id/decision', (req, res) => {
     const decision = req.body?.decision;
     if (decision !== 'approved' && decision !== 'rejected') {
-      res.status(400).json({ error: 'Decisão inválida.' });
+      res.status(400).json({ error: 'Decisão inválida. Use "approved" ou "rejected".' });
       return;
     }
     const item = orchestrator.resolveApproval(req.params.id, decision);
@@ -519,13 +668,82 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       res.status(404).json({ error: 'Arquivo não encontrado.' });
       return;
     }
-    const lockAgentId: string | null = req.body?.writeLockAgentId ?? null;
+    const rawLock = req.body?.writeLockAgentId;
+    if (rawLock !== null && rawLock !== undefined && typeof rawLock !== 'string') {
+      res.status(400).json({ error: 'writeLockAgentId deve ser string ou null.' });
+      return;
+    }
+    const lockAgentId: string | null = rawLock ?? null;
+    if (lockAgentId && !nexusStore.getAgent(lockAgentId)) {
+      res.status(400).json({ error: 'Agente informado para write-lock não existe.' });
+      return;
+    }
     file.writeLockAgentId = lockAgentId;
     file.reviewingAgentIds = file.reviewingAgentIds.filter((id) => id !== lockAgentId);
     file.updatedAt = new Date().toISOString();
     nexusStore.upsertFile(file);
     broadcast({ type: 'state:sync', payload: { files: nexusStore.getSnapshot().files } });
     res.json(file);
+  });
+
+  router.put('/files/:id', (req, res) => {
+    const file = nexusStore.getSnapshot().files.find((f) => f.id === req.params.id);
+    if (!file) {
+      res.status(404).json({ error: 'Arquivo não encontrado.' });
+      return;
+    }
+    const nextContent = typeof req.body?.content === 'string' ? req.body.content.slice(0, 50000) : null;
+    if (nextContent === null) {
+      res.status(400).json({ error: 'Conteúdo do arquivo é obrigatório.' });
+      return;
+    }
+    file.previousContent = file.content;
+    file.content = nextContent;
+    file.lastModifiedBy = 'Usuário (Editor)';
+    file.updatedAt = new Date().toISOString();
+    nexusStore.upsertFile(file);
+    nexusStore.addAuditLog({
+      id: `audit-${crypto.randomUUID().slice(0, 8)}`,
+      projectId: file.projectId,
+      timestamp: file.updatedAt,
+      actor: 'Usuário',
+      action: 'file.updated',
+      severity: 'info',
+      details: `Arquivo ${file.path} atualizado com diff registrado.`,
+    });
+    broadcast({
+      type: 'state:sync',
+      payload: { files: nexusStore.getSnapshot().files, auditLogs: nexusStore.getSnapshot().auditLogs },
+    });
+    res.json(file);
+  });
+
+  router.post('/files', (req, res) => {
+    const project = nexusStore.getProject(req.body?.projectId);
+    const filePath = sanitizeText(req.body?.path || '', 200).replace(/^[/\\]+/, '');
+    if (!project || !filePath || filePath.includes('..') || filePath.includes('\0')) {
+      res.status(400).json({ error: 'Projeto e caminho relativo válido são obrigatórios.' });
+      return;
+    }
+    const content = typeof req.body?.content === 'string' ? req.body.content.slice(0, 50000) : '';
+    const now = new Date().toISOString();
+    const entry = {
+      id: `file-${crypto.randomUUID().slice(0, 8)}`,
+      projectId: project.id,
+      path: filePath,
+      language: filePath.endsWith('.json') ? 'json' : filePath.endsWith('.md') ? 'markdown' : 'typescript',
+      content,
+      previousContent: '',
+      branch: project.activeBranch,
+      worktreePath: `.nexus-worktrees/${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      writeLockAgentId: null,
+      reviewingAgentIds: [],
+      lastModifiedBy: 'Usuário',
+      updatedAt: now,
+    };
+    nexusStore.upsertFile(entry);
+    broadcast({ type: 'state:sync', payload: { files: nexusStore.getSnapshot().files } });
+    res.status(201).json(entry);
   });
 
   // --- Terminal Safe Sandbox Preview ---
@@ -559,10 +777,10 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
     });
 
     const responseText = command.startsWith('git status')
-      ? '[Preview Web] Branch ativa sincronizada · 2 arquivos modificados em worktree isolada.'
+      ? '[Preview Web · Simulado] Branch ativa sincronizada · 2 arquivos modificados em worktree virtual.'
       : command.startsWith('npm test') || command.startsWith('vitest')
-        ? '[Preview Web] Para execução real no repositório local, conecte o Desktop Local Agent Bridge (Windows 11).'
-        : `[Preview Web] Comando validado pela política de segurança. Execução real de subprocessos ocorre exclusivamente no Desktop Electron.`;
+        ? '[Preview Web · Não executado no SO] Para execução real no repositório local, utilize o Desktop Local Agent Bridge (Windows 11).'
+        : `[Preview Web · Validado] Comando aprovado pelo Security Guard. Execução real de subprocessos será ativada no Desktop Electron (Windows 11).`;
 
     session.lines.push({
       id: `tl-${crypto.randomUUID().slice(0, 6)}`,
@@ -577,7 +795,12 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
 
   // --- Settings ---
   router.patch('/settings', (req, res) => {
-    const updated = nexusStore.updateSettings(req.body ?? {});
+    const check = validateSettingsPatchBody(req.body);
+    if (!check.ok || !check.data) {
+      res.status(400).json({ error: check.errors?.[0] ?? 'Configuração inválida.', details: check.errors });
+      return;
+    }
+    const updated = nexusStore.updateSettings(check.data);
     broadcast({ type: 'state:sync', payload: { settings: updated } });
     res.json(updated);
   });

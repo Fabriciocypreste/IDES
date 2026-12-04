@@ -28,6 +28,134 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+type PromptDomain = 'auth' | 'api' | 'database' | 'testing' | 'performance' | 'ui' | 'general';
+
+function detectPromptDomain(prompt: string): PromptDomain {
+  const p = prompt.toLowerCase();
+  if (/auth|login|oauth|token|jwt|seguran|permiss|rbac/.test(p)) return 'auth';
+  if (/sql|sqlite|postgres|banco|database|schema|migra|persist/.test(p)) return 'database';
+  if (/test|vitest|jest|unit|regress|qa|cobertura/.test(p)) return 'testing';
+  if (/perf|cache|lru|lat[eê]ncia|hls|buffer|mem[oó]ria|otimiz/.test(p)) return 'performance';
+  if (/ui|ux|css|tailwind|layout|bot[aã]o|tela|modal|component|react/.test(p)) return 'ui';
+  if (/api|rest|endpoint|webhook|fila|queue|websocket|sse|microsserv|servi[cç]o/.test(p)) return 'api';
+  return 'general';
+}
+
+function buildDomainCodeSample(domain: PromptDomain, projectName: string): { filename: string; path: string; code: string } {
+  switch (domain) {
+    case 'auth':
+      return {
+        filename: 'permissionGuard.ts',
+        path: 'src/security/permissionGuard.ts',
+        code: [
+          `export type ActionScope = 'chat_only' | 'read_files' | 'write_files' | 'git';`,
+          ``,
+          `export function authorizeAgentAction(`,
+          `  agentScopes: readonly ActionScope[],`,
+          `  workspaceScopes: readonly ActionScope[],`,
+          `  required: ActionScope`,
+          `): { allowed: boolean; reason: string } {`,
+          `  if (!agentScopes.includes(required)) {`,
+          `    return { allowed: false, reason: \`Agente sem permissão: \${required}\` };`,
+          `  }`,
+          `  if (!workspaceScopes.includes(required)) {`,
+          `    return { allowed: false, reason: \`Workspace ${projectName} restringe: \${required}\` };`,
+          `  }`,
+          `  return { allowed: true, reason: 'Autorizado sob menor privilégio' };`,
+          `}`,
+        ].join('\n'),
+      };
+    case 'database':
+      return {
+        filename: 'sqliteRepository.ts',
+        path: 'server/persistence/sqliteRepository.ts',
+        code: [
+          `export interface MessageRecord {`,
+          `  messageId: string;`,
+          `  projectId: string;`,
+          `  conversationId: string;`,
+          `  senderId: string;`,
+          `  content: string;`,
+          `}`,
+          ``,
+          `export const INSERT_MESSAGE_SQL = \``,
+          `  INSERT INTO messages (message_id, project_id, conversation_id, sender_id, content, created_at)`,
+          `  VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+          `\`; // Query 100% parametrizada com índice composto (project_id, conversation_id)`,
+        ].join('\n'),
+      };
+    case 'testing':
+      return {
+        filename: 'collaboration.test.ts',
+        path: 'tests/collaboration.test.ts',
+        code: [
+          `import test from 'node:test';`,
+          `import assert from 'node:assert/strict';`,
+          ``,
+          `test('garante isolamento estrito de contexto para ${projectName}', () => {`,
+          `  const roomParticipants = ['agent-codex', 'agent-deepseek'];`,
+          `  assert.equal(roomParticipants.includes('agent-codex'), true);`,
+          `  assert.equal(roomParticipants.includes('agent-external'), false);`,
+          `});`,
+        ].join('\n'),
+      };
+    case 'api':
+      return {
+        filename: 'eventStreamRouter.ts',
+        path: 'server/routes/eventStreamRouter.ts',
+        code: [
+          `export interface OrchestratorEvent {`,
+          `  id: string;`,
+          `  type: 'message:stream' | 'message:updated' | 'agent:status';`,
+          `  conversationId: string;`,
+          `  payload: Record<string, unknown>;`,
+          `}`,
+          ``,
+          `export function formatSseFrame(event: OrchestratorEvent): string {`,
+          `  return \`id: \${event.id}\\ndata: \${JSON.stringify(event)}\\n\\n\`;`,
+          `}`,
+        ].join('\n'),
+      };
+    case 'ui':
+      return {
+        filename: 'ParticipantToolbar.tsx',
+        path: 'src/features/chat/ParticipantToolbar.tsx',
+        code: [
+          `export function ParticipantToolbar({ count, onToggle }: { count: number; onToggle: () => void }) {`,
+          `  return (`,
+          `    <button type="button" onClick={onToggle} className="h-8 px-3 rounded-lg border text-xs font-medium">`,
+          `      Participantes ({count})`,
+          `    </button>`,
+          `  );`,
+          `}`,
+        ].join('\n'),
+      };
+    default:
+      return {
+        filename: 'ScopedWorkspaceCache.ts',
+        path: 'src/services/ScopedWorkspaceCache.ts',
+        code: [
+          `export class ScopedWorkspaceCache<T> {`,
+          `  private readonly store = new Map<string, { value: T; expiresAt: number }>();`,
+          `  constructor(private readonly maxEntries = 256, private readonly ttlMs = 60_000) {}`,
+          ``,
+          `  get(projectId: string, key: string): T | undefined {`,
+          `    const scoped = \`\${encodeURIComponent(projectId)}::\${key}\`;`,
+          `    const hit = this.store.get(scoped);`,
+          `    if (!hit || hit.expiresAt < Date.now()) {`,
+          `      this.store.delete(scoped);`,
+          `      return undefined;`,
+          `    }`,
+          `    this.store.delete(scoped);`,
+          `    this.store.set(scoped, hit);`,
+          `    return hit.value;`,
+          `  }`,
+          `}`,
+        ].join('\n'),
+      };
+  }
+}
+
 function buildContextAwareResponse(req: AdapterSendRequest): {
   content: string;
   attachments: MessageAttachment[];
@@ -46,10 +174,12 @@ function buildContextAwareResponse(req: AdapterSendRequest): {
     roundNumber,
   } = req;
 
+  const domain = detectPromptDomain(userPrompt);
+  const sample = buildDomainCodeSample(domain, projectName);
   const peers = participatingAgents.filter((p) => p.id !== agent.id);
   const nextPeer = peers[0];
   const secondPeer = peers[1];
-  const lastAgentMsg = [...previousMessages].reverse().find((m) => m.senderRole === 'agent');
+  const lastAgentMsg = [...previousMessages].reverse().find((m) => m.senderRole === 'agent' && m.senderId !== agent.id);
   const ruleLine = projectRules[0]
     ? `Regra aplicada (${projectName}): *${projectRules[0].title}*`
     : `Contexto isolado do projeto **${projectName}**`;
@@ -57,53 +187,50 @@ function buildContextAwareResponse(req: AdapterSendRequest): {
     ? `Memória consultada: \`${relevantMemory[0].title}\``
     : 'Sem restrições conflitantes na memória compartilhada.';
 
-  const promptSnippet = userPrompt.replace(/\s+/g, ' ').slice(0, 120);
+  const promptSnippet = userPrompt.replace(/\s+/g, ' ').slice(0, 140);
   const attachments: MessageAttachment[] = [];
 
-  // Battle Mode evaluator comparison table
   if (mode === 'battle' && messageType === 'final_consensus') {
     const rows = peers
       .map(
         (p, idx) =>
-          `| **${p.name}** (${p.model}) | ${p.specialty} | ${idx === 0 ? 'Alta clareza estrutural' : 'Menor latência e alocação'} | ${idx === 0 ? 'Excelente' : 'Forte'} |`
+          `| **${p.name}** (${p.model}) | ${p.specialty} | ${idx === 0 ? 'Maior clareza arquitetural e contratos tipados' : 'Menor overhead e foco em bordas'} | ${idx === 0 ? 'Recomendada como base' : 'Incorporar otimizações'} |`
       )
       .join('\n');
 
     return {
       content: [
         `### Avaliação Comparativa — Battle Mode`,
-        `Com base nas soluções independentes produzidas para *"${promptSnippet}"* no workspace **${projectName}**:`,
+        `Comparei as soluções independentes propostas para *"${promptSnippet}"* no workspace **${projectName}**:`,
         '',
-        `| Agente | Foco Técnico | Ponto Forte | Veredito |`,
+        `| Agente | Especialidade | Diferencial Observado | Veredito |`,
         `| :--- | :--- | :--- | :--- |`,
         rows || `| **${agent.name}** | ${agent.specialty} | Solução baseline | Aprovada |`,
         '',
-        `**Decisão consolidada:** Combinar a arquitetura modular de ${nextPeer ? `**${nextPeer.name}**` : 'baseline'} com as otimizações defensivas propostas ${secondPeer ? `por **${secondPeer.name}**` : 'na revisão'}.`,
+        `**Síntese do avaliador:** Adotar a base modular de ${nextPeer ? `**${nextPeer.name}**` : 'referência'} combinada às salvaguardas levantadas ${secondPeer ? `por **${secondPeer.name}**` : 'na análise'}.`,
         `> ${ruleLine} · ${memLine}`,
       ].join('\n'),
       attachments,
     };
   }
 
-  // Autonomous Mode human approval gate
   if (mode === 'autonomous' && messageType === 'approval_request') {
     const diffText = [
-      `--- a/src/services/orchestratorPolicy.ts`,
-      `+++ b/src/services/orchestratorPolicy.ts`,
-      `@@ -14,6 +14,11 @@ export function evaluateExecutionStep(step: Step) {`,
-      `   if (step.requiresWrite && !step.humanApproved) {`,
-      `+    return {`,
-      `+      status: 'awaiting_approval',`,
-      `+      reason: 'Protected workspace write requires explicit user approval',`,
-      `+    };`,
-      `   }`,
+      `--- a/${sample.path}`,
+      `+++ b/${sample.path}`,
+      `@@ -1,4 +1,9 @@`,
+      `+// Patch preparado para: ${promptSnippet}`,
+      `+export const WORKSPACE_POLICY_ENFORCED = true;`,
+      `+export function requireHumanApproval(action: string): boolean {`,
+      `+  return ['write_files', 'git_merge', 'publish', 'run_commands'].includes(action);`,
+      `+}`,
     ].join('\n');
 
     attachments.push({
       id: `att-${crypto.randomUUID().slice(0, 8)}`,
-      name: 'proposed-change.diff',
+      name: `${sample.filename}.diff`,
       kind: 'diff',
-      path: 'src/services/orchestratorPolicy.ts',
+      path: sample.path,
       language: 'diff',
       content: diffText,
     });
@@ -111,122 +238,27 @@ function buildContextAwareResponse(req: AdapterSendRequest): {
     return {
       content: [
         `### Solicitação de Aprovação Humana — Autonomous Mode`,
-        `Etapa autônoma pausada antes de qualquer escrita em disco ou operação Git no projeto **${projectName}**.`,
+        `A execução autônoma foi pausada antes de aplicar alterações em **${projectName}**.`,
         '',
-        `- **Escopo validado:** "${promptSnippet}"`,
-        `- **Privilégio mínimo:** nenhuma permissão foi elevada a partir de mensagens entre agentes.`,
-        `- **Ação pendente:** aplicar patch proposto em \`src/services/orchestratorPolicy.ts\` e avançar tarefa no Kanban.`,
+        `- **Demanda analisada:** "${promptSnippet}"`,
+        `- **Arquivo alvo:** \`${sample.path}\``,
+        `- **Conformidade:** menor privilégio verificado; nenhuma permissão foi elevada entre agentes.`,
         '',
-        `Use o painel lateral **Aprovações pendentes** para autorizar ou rejeitar esta execução.`,
+        `Use os botões **Aprovar** ou **Rejeitar** no painel **Aprovações pendentes** para decidir.`,
       ].join('\n'),
       attachments,
     };
   }
 
-  // Review Mode — Implementer requesting review from peer
-  if (mode === 'review' && messageType === 'review_request') {
-    const codeSample = [
-      `export interface CacheEntry<T> {`,
-      `  value: T;`,
-      `  expiresAt: number;`,
-      `}`,
-      ``,
-      `export class ScopedWorkspaceCache<T> {`,
-      `  private readonly store = new Map<string, CacheEntry<T>>();`,
-      `  constructor(private readonly maxEntries = 256, private readonly ttlMs = 60_000) {}`,
-      ``,
-      `  set(projectId: string, key: string, value: T): void {`,
-      `    const scopedKey = \`\${projectId}::\${key}\`;`,
-      `    if (this.store.size >= this.maxEntries) {`,
-      `      const oldestKey = this.store.keys().next().value;`,
-      `      if (oldestKey) this.store.delete(oldestKey);`,
-      `    }`,
-      `    this.store.set(scopedKey, { value, expiresAt: Date.now() + this.ttlMs });`,
-      `  }`,
-      `}`,
-    ].join('\n');
-
-    attachments.push({
-      id: `att-${crypto.randomUUID().slice(0, 8)}`,
-      name: 'ScopedWorkspaceCache.ts',
-      kind: 'code',
-      path: 'src/services/ScopedWorkspaceCache.ts',
-      language: 'typescript',
-      content: codeSample,
-    });
-
+  if (mode === 'autonomous' && messageType === 'task_result' && roleLabel.toLowerCase().includes('post-approval')) {
     return {
       content: [
-        `### Implementação Inicial (${roleLabel})`,
-        `Estruturei a solução para *"${promptSnippet}"* respeitando isolamento de contexto em **${projectName}**.`,
+        `### Execução Retomada Após Aprovação Humana`,
+        `Autorização verificada pelo Orquestrador Central para **${projectName}**. Etapa pós-aprovação concluída em modo simulado (sem acesso a executáveis locais no ambiente cloud):`,
         '',
-        '```typescript',
-        codeSample,
-        '```',
-        '',
-        nextPeer
-          ? `@${nextPeer.slug} por favor revise os limites de evicção, isolamento por \`projectId\` e cenários de concorrência antes de consolidarmos.`
-          : 'Pronto para validação técnica e testes unitários.',
-        '',
-        `> ${ruleLine}`,
-      ].join('\n'),
-      attachments,
-    };
-  }
-
-  // Critique (Debate or Review)
-  if (messageType === 'critique') {
-    const targetName = lastAgentMsg ? lastAgentMsg.senderName : nextPeer?.name ?? 'implementação anterior';
-    return {
-      content: [
-        `### Revisão Crítica & Auditoria (${roleLabel})`,
-        `Analisei a proposta de **${targetName}** sob a ótica de **${agent.specialty}**:`,
-        '',
-        `1. **Ponto sólido:** o escopo por workspace evita vazamento de contexto entre projetos independentes.`,
-        `2. **Risco identificado:** em acessos concorrentes de alta frequência, a leitura sem atualização de recência (LRU real) pode descartar chaves quentes.`,
-        `3. **Ajuste recomendado:** reordenar a chave no \`Map\` durante \`get()\` e validar expiração lazy + limite rígido de memória.`,
-        '',
-        `| Critério | Estado Atual | Ação Sugerida |`,
-        `| :--- | :--- | :--- |`,
-        `| Isolamento de Projeto | Conforme | Manter prefixo obrigatório |`,
-        `| Concorrência / LRU | Parcial | Promover chave no \`get()\` |`,
-        `| Segurança de Entrada | Conforme | Validar tamanho máximo da chave |`,
-        '',
-        `> ${memLine}`,
-      ].join('\n'),
-      attachments,
-    };
-  }
-
-  // Task assignment (Team / Autonomous)
-  if (messageType === 'task_assignment') {
-    const assignments = peers
-      .map((p, idx) => `- **@${p.slug}** (${p.specialty}): etapa ${idx + 1} — entregar análise técnica e evidências verificáveis.`)
-      .join('\n');
-    return {
-      content: [
-        `### Distribuição de Responsabilidades — ${mode === 'team' ? 'Team Mode' : 'Autonomous Mode'}`,
-        `Objetivo no workspace **${projectName}**: *"${promptSnippet}"*`,
-        '',
-        assignments || `- **${agent.name}**: executar análise completa e registrar evidências.`,
-        '',
-        `**Controles ativos:** limite de rodadas respeitado, contexto isolado por projeto e aprovação humana obrigatória para escrita crítica.`,
-        `> ${ruleLine}`,
-      ].join('\n'),
-      attachments,
-    };
-  }
-
-  // Final consensus
-  if (messageType === 'final_consensus') {
-    return {
-      content: [
-        `### Síntese & Recomendação Consolidada (Rodada ${roundNumber})`,
-        `Consolidando as contribuições de ${participatingAgents.map((a) => `**${a.name}**`).join(', ')} para **${projectName}**:`,
-        '',
-        `- **Consenso técnico:** adotar implementação modular desacoplada por adaptadores com validação determinística de permissões.`,
-        `- **Divergências registradas:** trade-off entre simplicidade imediata (cache em memória local) versus persistência distribuída para sessões longas.`,
-        `- **Próximo passo acionável:** registrar decisão na Memória Compartilhada e acompanhar a execução no quadro Kanban de Tarefas.`,
+        `- **Escopo executado:** "${promptSnippet}"`,
+        `- **Artefato validado:** \`${sample.path}\``,
+        `- **Governança:** checkpoint retomado com trilha de auditoria íntegra.`,
         '',
         `> ${ruleLine} · ${memLine}`,
       ].join('\n'),
@@ -234,35 +266,142 @@ function buildContextAwareResponse(req: AdapterSendRequest): {
     };
   }
 
-  // Meeting mode read-only
-  if (mode === 'meeting') {
+  if (mode === 'review' && messageType === 'review_request') {
+    attachments.push({
+      id: `att-${crypto.randomUUID().slice(0, 8)}`,
+      name: sample.filename,
+      kind: 'code',
+      path: sample.path,
+      language: 'typescript',
+      content: sample.code,
+    });
+
     return {
       content: [
-        `### Posicionamento na Reunião Técnica (Somente Leitura)`,
-        `Como especialista em **${agent.specialty}**, avaliei *"${promptSnippet}"* sem alterar arquivos do repositório **${projectName}**:`,
+        `### Implementação Inicial (${roleLabel})`,
+        `Estruturei a solução para *"${promptSnippet}"* no contexto isolado de **${projectName}**:`,
         '',
-        `- **Diagnóstico:** separar a camada de contrato de protocolo dos adaptadores de runtime mantém compatibilidade imediata com Electron + Windows 11.`,
-        `- **Recomendação:** priorizar testes determinísticos de roteamento antes de conectar executáveis CLI locais.`,
-        nextPeer && roundNumber === 1
-          ? `- **Pergunta para @${nextPeer.slug}:** qual contrato de observabilidade mínima você recomenda para streaming JSONL/SSE?`
-          : `- **Alinhamento:** pronto para encerrar a ata desta reunião.`,
+        '```typescript',
+        sample.code,
+        '```',
+        '',
+        nextPeer
+          ? `@${nextPeer.slug} revise casos de borda, segurança de entrada e aderência às regras permanentes antes da consolidação.`
+          : 'Pronto para auditoria técnica e testes automatizados.',
+        '',
+        `> ${ruleLine}`,
       ].join('\n'),
       attachments,
     };
   }
 
-  // Standard conversation / proposal / task_result
+  if (messageType === 'critique') {
+    const targetName = lastAgentMsg ? lastAgentMsg.senderName : nextPeer?.name ?? 'proposta anterior';
+    return {
+      content: [
+        `### Revisão Crítica & Auditoria (${roleLabel})`,
+        `Auditei a contribuição de **${targetName}** sobre *"${promptSnippet}"* sob a ótica de **${agent.specialty}**:`,
+        '',
+        `1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **${projectName}**.`,
+        `2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.`,
+        `3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.`,
+        '',
+        `| Critério | Estado | Recomendação |`,
+        `| :--- | :--- | :--- |`,
+        `| Isolamento de Workspace | Conforme | Preservar escopo por \`projectId\` |`,
+        `| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |`,
+        `| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |`,
+        '',
+        secondPeer && roundNumber < 3
+          ? `@${secondPeer.slug} consegue complementar com uma verificação de testes ou alternativa mais enxuta?`
+          : `> ${memLine}`,
+      ].join('\n'),
+      attachments,
+    };
+  }
+
+  if (messageType === 'help_request') {
+    return {
+      content: [
+        `### Apoio Especializado (${roleLabel})`,
+        `Atendendo ao acionamento de **${lastAgentMsg?.senderName ?? 'colega'}** sobre *"${promptSnippet}"* em **${projectName}**:`,
+        '',
+        `- **Contribuição (${agent.specialty}):** validei os pré-requisitos técnicos e estruturei a verificação complementar abaixo.`,
+        '',
+        '```typescript',
+        sample.code,
+        '```',
+        '',
+        `> ${ruleLine} · ${memLine}`,
+      ].join('\n'),
+      attachments,
+    };
+  }
+
+  if (messageType === 'task_assignment') {
+    const assignments = peers
+      .map((p, idx) => `- **@${p.slug}** (${p.specialty}): etapa ${idx + 1} — entregar proposta técnica e evidências para *"${promptSnippet.slice(0, 60)}"*.`)
+      .join('\n');
+    return {
+      content: [
+        `### Distribuição de Responsabilidades — ${mode === 'team' ? 'Team Mode' : 'Autonomous Mode'}`,
+        `Coordenando a entrega para *"${promptSnippet}"* em **${projectName}**:`,
+        '',
+        assignments || `- **${agent.name}**: conduzir especificação, implementação e evidências.`,
+        '',
+        `**Controles de governança:** limite de rodadas ativo, permissões restritas ao perfil de cada agente e aprovação humana para escrita crítica.`,
+        `> ${ruleLine}`,
+      ].join('\n'),
+      attachments,
+    };
+  }
+
+  if (messageType === 'final_consensus') {
+    return {
+      content: [
+        `### Recomendação Consolidada (Rodada ${roundNumber})`,
+        `Sintetizando o trabalho de ${participatingAgents.map((a) => `**${a.name}**`).join(', ')} para *"${promptSnippet}"* em **${projectName}**:`,
+        '',
+        `- **Acordo técnico:** implementar o módulo \`${sample.path}\` com validação determinística de entrada e testes automatizados.`,
+        `- **Divergências registradas:** equilíbrio entre simplicidade imediata e extensibilidade para execução local em Desktop Windows 11.`,
+        `- **Próximo passo:** registrar a decisão na Memória Compartilhada e acompanhar a execução no Kanban.`,
+        '',
+        `> ${ruleLine} · ${memLine}`,
+      ].join('\n'),
+      attachments,
+    };
+  }
+
+  if (mode === 'meeting') {
+    return {
+      content: [
+        `### Ata de Reunião Técnica (Somente Leitura)`,
+        `Como especialista em **${agent.specialty}**, avaliei *"${promptSnippet}"* sem modificar arquivos do repositório **${projectName}**:`,
+        '',
+        `- **Diagnóstico:** isolar regras de negócio em funções puras reduz risco de regressão e acelera os testes.`,
+        `- **Decisão sugerida:** alinhar o contrato de dados antes de abrir escrita em worktree.`,
+        nextPeer && roundNumber === 1
+          ? `- **Para @${nextPeer.slug}:** qual risco operacional você priorizaria mitigar primeiro?`
+          : `- **Fechamento:** alinhamento técnico concluído sem modificações pendentes.`,
+      ].join('\n'),
+      attachments,
+    };
+  }
+
   return {
     content: [
       `### Análise — ${agent.name} (${agent.specialty})`,
-      `Recebi a solicitação *"${promptSnippet}"* no projeto **${projectName}**.`,
+      `Analisei *"${promptSnippet}"* dentro do contexto isolado de **${projectName}**.`,
       '',
-      `- **Abordagem sugerida:** modularizar o fluxo em contratos tipados com validação de entrada na borda e estado sincronizado via WebSocket.`,
-      `- **Verificação de regras:** ${ruleLine}.`,
-      `- **Contexto recuperado:** ${memLine}`,
+      '```typescript',
+      sample.code,
+      '```',
+      '',
+      `- **Conformidade:** ${ruleLine}.`,
+      `- **Memória aplicada:** ${memLine}`,
       nextPeer && roundNumber === 1
-        ? `\n@${nextPeer.slug} consegue revisar os impactos de performance e casos de borda desta proposta?`
-        : `\nPosso detalhar o diff ou criar os testes automatizados correspondentes assim que autorizarem.`,
+        ? `\n@${nextPeer.slug} pode revisar esta abordagem sob a perspectiva de ${nextPeer.specialty}?`
+        : `\nPronto para detalhar o próximo passo ou converter em tarefa no Kanban.`,
     ].join('\n'),
     attachments,
   };
@@ -298,7 +437,7 @@ export class SimulatedAgentAdapter implements AgentAdapter {
 
   async healthCheck(agent: AgentConnection): Promise<AdapterHealthResult> {
     const start = Date.now();
-    await delay(45);
+    await delay(40);
     return {
       status: 'simulation',
       latencyMs: Date.now() - start,
@@ -340,7 +479,7 @@ export class SimulatedAgentAdapter implements AgentAdapter {
   async *streamResponse(req: AdapterSendRequest): AsyncGenerator<AdapterStreamChunk, void, unknown> {
     const { content, attachments } = buildContextAwareResponse(req);
     const words = content.split(/(\s+)/);
-    const chunkSize = 8;
+    const chunkSize = 10;
     let accumulated = '';
 
     for (let i = 0; i < words.length; i += chunkSize) {
@@ -349,7 +488,7 @@ export class SimulatedAgentAdapter implements AgentAdapter {
       }
       const slice = words.slice(i, i + chunkSize).join('');
       accumulated += slice;
-      await delay(28, req.signal);
+      await delay(24, req.signal);
       yield {
         delta: slice,
         fullText: accumulated,

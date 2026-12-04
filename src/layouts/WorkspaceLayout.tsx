@@ -58,8 +58,8 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
     toast,
   } = useNexus();
 
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [leftOpen, setLeftOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
+  const [rightOpen, setRightOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1280 : true));
 
   if (!state) return null;
 
@@ -153,12 +153,12 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* 3-Column Body */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
         {/* Left Navigation Sidebar */}
         {leftOpen && (
           <aside
             aria-label={t(language, 'Navegação principal', 'Primary navigation')}
-            className="w-56 shrink-0 border-r border-border-subtle bg-bg-secondary flex flex-col overflow-y-auto"
+            className="w-56 shrink-0 border-r border-border-subtle bg-bg-secondary flex flex-col overflow-y-auto z-30 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:shadow-2xl"
           >
             <nav className="p-3 space-y-0.5 flex-1">
               {NAV_ITEMS.map(({ id, icon: Icon }) => {
@@ -174,7 +174,10 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setActiveNav(id)}
+                    onClick={() => {
+                      setActiveNav(id);
+                      if (window.innerWidth < 768) setLeftOpen(false);
+                    }}
                     aria-current={isActive ? 'page' : undefined}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                       isActive
@@ -208,11 +211,11 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* Right Context Panel */}
+        {/* Right Context Panel (inline on xl+, slide-over drawer on < xl so toggle button always works) */}
         {rightOpen && (
           <aside
             aria-label={t(language, 'Painel de contexto e orquestração', 'Orchestration and context panel')}
-            className="hidden xl:flex w-80 shrink-0 border-l border-border-subtle bg-bg-secondary flex-col overflow-y-auto divide-y divide-border-subtle"
+            className="flex w-80 shrink-0 border-l border-border-subtle bg-bg-secondary flex-col overflow-y-auto divide-y divide-border-subtle z-30 max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:shadow-2xl"
           >
             {/* Pending Human Approvals */}
             <section className="p-4 space-y-3">
@@ -290,28 +293,72 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
               )}
             </section>
 
-            {/* Message Queue */}
+            {/* Message Queue (independent per conversation) */}
             <section className="p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold text-text-primary">
-                  {t(language, 'Fila de execução', 'Execution queue')}
-                </h2>
-                <span className="text-xs font-mono tabular-nums text-text-secondary">{state.queue.length}</span>
-              </div>
-              {state.queue.length === 0 ? (
-                <p className="text-xs text-text-secondary">
-                  {t(language, 'Fila ociosa. Pronta para orquestrar.', 'Queue idle. Ready to orchestrate.')}
-                </p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {state.queue.map((q) => (
-                    <li key={q.id} className="flex items-center justify-between text-xs py-1">
-                      <span className="text-text-primary truncate">{q.agentName} · {q.taskLabel}</span>
-                      <span className="font-mono text-[11px] text-text-secondary ml-2 shrink-0">{q.status}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {(() => {
+                const roomQueue = activeConversation
+                  ? state.queue.filter((q) => q.conversationId === activeConversation.id)
+                  : state.queue;
+                const otherRunningRooms = new Set(
+                  state.queue
+                    .filter((q) => q.conversationId !== activeConversation?.id && (q.status === 'running' || q.status === 'queued'))
+                    .map((q) => q.conversationId)
+                ).size;
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-xs font-semibold text-text-primary">
+                        {t(language, 'Fila da sala ativa', 'Active room queue')}
+                      </h2>
+                      <span className="text-xs font-mono tabular-nums text-text-secondary">{roomQueue.length}</span>
+                    </div>
+                    {activeConversation?.pausedForApprovalId && (
+                      <div className="text-[11px] text-status-warning font-medium">
+                        {t(
+                          language,
+                          'Execução pausada em checkpoint aguardando aprovação humana.',
+                          'Execution paused at checkpoint awaiting human approval.'
+                        )}
+                      </div>
+                    )}
+                    {roomQueue.length === 0 ? (
+                      <p className="text-xs text-text-secondary">
+                        {t(language, 'Fila ociosa. Pronta para orquestrar.', 'Queue idle. Ready to orchestrate.')}
+                      </p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {roomQueue.map((q) => (
+                          <li key={q.id} className="flex items-center justify-between text-xs py-1">
+                            <span className="text-text-primary truncate">{q.agentName} · {q.taskLabel}</span>
+                            <span
+                              className={`font-mono text-[11px] ml-2 shrink-0 ${
+                                q.status === 'paused'
+                                  ? 'text-status-warning'
+                                  : q.status === 'running'
+                                    ? 'text-accent-light'
+                                    : q.status === 'error'
+                                      ? 'text-status-error'
+                                      : 'text-text-secondary'
+                              }`}
+                            >
+                              {q.status}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {otherRunningRooms > 0 && (
+                      <p className="text-[11px] text-text-secondary">
+                        {t(
+                          language,
+                          `+${otherRunningRooms} outra(s) sala(s) em execução simultânea com fila isolada.`,
+                          `+${otherRunningRooms} other room(s) running concurrently with isolated queues.`
+                        )}
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
             </section>
 
             {/* Active Tasks & Shared Context */}

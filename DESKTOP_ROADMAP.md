@@ -6,12 +6,12 @@ Esta aplicação web já está estruturada para exportação em ZIP e evolução
 
 1. Adicionar `electron`, `electron-builder` e `preload.ts` em `desktop/`.
 2. Configurar `BrowserWindow` com `contextIsolation: true`, `nodeIntegration: false` e `sandbox: true`.
-3. Expor exclusivamente a ponte tipada definida em `desktop/bridge/LocalAgentBridge.ts` via `contextBridge.exposeInMainWorld('nexusDesktop', ...)`.
-4. Manter o servidor HTTP/WebSocket local escutando apenas em `127.0.0.1` com token de sessão efêmero por instância.
+3. Expor exclusivamente a ponte tipada definida em `desktop/bridge/LocalAgentBridge.ts` via `contextBridge.exposeInMainWorld('nexusDesktop', ...)`, incluindo `getLocalServiceAuth()` para entregar o token efêmero ao renderer.
+4. Iniciar o backend com `NEXUS_RUNTIME=desktop` — `server/security/localConfig.ts` e `server/security/auth.ts` já vinculam automaticamente o servidor em `127.0.0.1`, geram token efêmero por instância e validam `Origin` de loopback em REST, SSE e WebSocket.
 
 ## Fase 2 — Persistência SQLite Local
 
-1. Substituir a implementação interna de `server/persistence/store.ts` mantendo a mesma interface pública por `better-sqlite3` armazenado em `%APPDATA%\CypresteAINexus\nexus.db`.
+1. Substituir a implementação interna de `server/persistence/store.ts` (que hoje utiliza escrita assíncrona atômica com debounce + `.tmp`/`.bak` e `flush()` no shutdown) mantendo a mesma interface pública por `better-sqlite3` armazenado em `%APPDATA%\CypresteAINexus\nexus.db`.
 2. Habilitar `WAL` mode (`PRAGMA journal_mode = WAL;`) e tabelas indexadas para `projects`, `agents`, `conversations`, `messages`, `tasks`, `memory_entries`, `approvals` e `audit_logs`.
 3. Utilizar queries exclusivamente parametrizadas (`db.prepare(...).run(...)`).
 

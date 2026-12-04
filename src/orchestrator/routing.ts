@@ -422,6 +422,18 @@ export function planCollaborationTurns(params: {
           dependsOnAgentId: executor.id,
         });
       }
+      if (maxRounds >= 4) {
+        turns.push({
+          stepIndex: 3,
+          round: 4,
+          agentId: executor.id,
+          recipientIds: ['user', planner.id],
+          messageType: 'task_result',
+          directive: 'Resume after explicit human approval, confirm authorized delivery, and summarize applied changes.',
+          roleLabel: 'Post-Approval Execution',
+          dependsOnAgentId: verifier.id,
+        });
+      }
       return { turns: capTurns(turns), parsedMentions };
     }
 
@@ -441,6 +453,137 @@ export function planCollaborationTurns(params: {
       return { turns: capTurns(turns), parsedMentions };
     }
   }
+}
+
+export interface AgentRoutingIntent {
+  fromAgentId: string;
+  targetAgentId: string;
+  messageType: MessageType;
+  intentKind: 'review' | 'critique' | 'help';
+  requestedPermission: PermissionKey;
+  directive: string;
+  roleLabel: string;
+}
+
+export interface AgentRoutingExtractionResult {
+  intents: AgentRoutingIntent[];
+  blockedEscalations: Array<{ targetAgentId: string; targetAgentName: string; requestedPermission: PermissionKey; reason: string }>;
+  excludedNonParticipants: string[];
+}
+
+function inferRequestedPermission(content: string): PermissionKey {
+  const lower = content.toLowerCase();
+  if (/\b(aplique|aplicar|escrev|modifiq|alterar arquivo|write_files|patch direto|gravar no disco)\b/.test(lower)) {
+    return 'write_files';
+  }
+  if (/\b(execute o comando|rodar comando|run_commands|terminal|shell)\b/.test(lower)) {
+    return 'run_commands';
+  }
+  if (/\b(commit|push|merge|branch|git)\b/.test(lower) && /\b(faça|execute|aplique|realize)\b/.test(lower)) {
+    return 'git';
+  }
+  return 'chat_only';
+}
+
+function inferHandoffKind(content: string): { intentKind: 'review' | 'critique' | 'help'; messageType: MessageType } {
+  const lower = content.toLowerCase();
+  if (/\b(revis|audit|inspecion|avali|seguran|bordas|edge case|review)\b/.test(lower)) {
+    return { intentKind: 'review', messageType: 'critique' };
+  }
+  if (/\b(critic|desafi|contest|alternativa|compar|debate)\b/.test(lower)) {
+    return { intentKind: 'critique', messageType: 'critique' };
+  }
+  return { intentKind: 'help', messageType: 'help_request' };
+}
+
+/**
+ * Extracts dynamic agent-to-agent routing intents when a participating agent mentions
+ * another active participant to request review, critique, or specialized help.
+ * Enforces strict participant scoping and least-privilege permission boundaries.
+ */
+export function extractAgentRoutingIntents(params: {
+  content: string;
+  senderAgent: AgentConnection;
+  participantIds: string[];
+  allAgents: AgentConnection[];
+  projectPermissions: PermissionKey[];
+}): AgentRoutingExtractionResult {
+  const { content, senderAgent, participantIds, allAgents, projectPermissions } = params;
+  const parsed = parseMentions(content, participantIds, allAgents);
+  const requestedPermission = inferRequestedPermission(content);
+  const { intentKind, messageType } = inferHandoffKind(content);
+
+  const intents: AgentRoutingIntent[] = [];
+  const blockedEscalations: AgentRoutingExtractionResult['blockedEscalations'] = [];
+
+  for (const targetId of parsed.mentionedAgentIds) {
+    if (targetId === senderAgent.id) continue;
+    const targetAgent = allAgents.find((a) => a.id === targetId);
+    if (!targetAgent || !targetAgent.enabled) continue;
+
+    // Verify target agent's permissions under strict no-elevation rule
+    const permCheck = enforcePermissionBoundary({
+      targetAgentPermissions: targetAgent.permissions,
+      projectPermissions,
+      requestedAction: requestedPermission,
+      elevatedByPeerMessage: true,
+    });
+
+    if (!permCheck.granted) {
+      blockedEscalations.push({
+        targetAgentId: targetAgent.id,
+        targetAgentName: targetAgent.name,
+        requestedPermission,
+        reason: permCheck.reason,
+      });
+
+      // Fallback: if the target agent still has chat_only, allow a safe read-only advisory response
+      const chatFallback = enforcePermissionBoundary({
+        targetAgentPermissions: targetAgent.permissions,
+        projectPermissions,
+        requestedAction: 'chat_only',
+        elevatedByPeerMessage: true,
+      });
+      if (!chatFallback.granted) continue;
+
+      intents.push({
+        fromAgentId: senderAgent.id,
+        targetAgentId: targetAgent.id,
+        messageType: 'critique',
+        intentKind: 'review',
+        requestedPermission: 'chat_only',
+        directive: `Peer ${senderAgent.name} requested '${requestedPermission}' which was blocked by least-privilege policy. Provide read-only technical review instead (${targetAgent.specialty}).`,
+        roleLabel: `Handoff Restrito (${targetAgent.specialty})`,
+      });
+      continue;
+    }
+
+    intents.push({
+      fromAgentId: senderAgent.id,
+      targetAgentId: targetAgent.id,
+      messageType,
+      intentKind,
+      requestedPermission,
+      directive:
+        intentKind === 'review'
+          ? `Perform peer review requested by ${senderAgent.name} focusing on ${targetAgent.specialty}.`
+          : intentKind === 'critique'
+            ? `Critically evaluate ${senderAgent.name}'s output and propose improvements (${targetAgent.specialty}).`
+            : `Respond to peer help request from ${senderAgent.name} leveraging ${targetAgent.specialty}.`,
+      roleLabel:
+        intentKind === 'review'
+          ? `Revisão Dinâmica (${targetAgent.specialty})`
+          : intentKind === 'critique'
+            ? `Avaliação Dinâmica (${targetAgent.specialty})`
+            : `Apoio Dinâmico (${targetAgent.specialty})`,
+    });
+  }
+
+  return {
+    intents,
+    blockedEscalations,
+    excludedNonParticipants: parsed.excludedNonParticipants,
+  };
 }
 
 /**

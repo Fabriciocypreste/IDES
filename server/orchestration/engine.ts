@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { EventEmitter } from 'events';
 import type {
   ApprovalItem,
   AuditLogEntry,
@@ -10,26 +11,158 @@ import type {
 import type { ProtocolMessage } from '../../src/protocols/agentProtocol';
 import {
   checkLoopAndLimits,
+  extractAgentRoutingIntents,
   isolateProjectContext,
   parseMentions,
   planCollaborationTurns,
+  type PlannedTurn,
 } from '../../src/orchestrator/routing';
-import { adapterRegistry } from '../adapters/registry';
-import { nexusStore } from '../persistence/store';
+import { AdapterRegistry, adapterRegistry } from '../adapters/registry';
+import { NexusStore, nexusStore } from '../persistence/store';
 import { redactSecrets, sanitizeText } from '../security/guard';
 
 type BroadcastFn = (event: WsEvent) => void;
 
-export class CentralOrchestrator {
-  private broadcast: BroadcastFn;
-  private activeControllers = new Map<string, AbortController>();
-  private sessions = new Map<string, string>(); // key: `${conversationId}:${agentId}` -> sessionId
+export type OrchestratorEventName =
+  | 'prompt:received'
+  | 'turn:enqueued'
+  | 'turn:started'
+  | 'turn:completed'
+  | 'handoff:requested'
+  | 'approval:paused'
+  | 'approval:resumed'
+  | 'approval:rejected'
+  | 'conversation:cancelled'
+  | 'conversation:error'
+  | 'conversation:completed';
 
-  constructor(broadcast: BroadcastFn) {
-    this.broadcast = broadcast;
+interface PausedExecutionCheckpoint {
+  approvalId: string;
+  conversationId: string;
+  projectId: string;
+  userMessage: ProtocolMessage;
+  remainingTurns: PlannedTurn[];
+  completedQueueItems: QueueItem[];
+  parentMessageId: string;
+  lastSenderId: string;
+  edgeCounts: Map<string, number>;
+  maxRounds: number;
+}
+
+class ConcurrencySemaphore {
+  private active = 0;
+  private waiters: Array<{
+    resolve: () => void;
+    reject: (err: Error) => void;
+    signal?: AbortSignal;
+    onAbort?: () => void;
+  }> = [];
+
+  get activeCount(): number {
+    return this.active;
   }
 
-  private emitAudit(projectId: string | null, actor: string, action: string, severity: AuditLogEntry['severity'], details: string) {
+  async acquire(limit: number, signal?: AbortSignal): Promise<void> {
+    const safeLimit = Math.max(1, limit);
+    if (signal?.aborted) {
+      throw new Error('ABORTED');
+    }
+    if (this.active < safeLimit) {
+      this.active += 1;
+      return;
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      const waiter: (typeof this.waiters)[number] = { resolve, reject, signal };
+      if (signal) {
+        const onAbort = () => {
+          const idx = this.waiters.indexOf(waiter);
+          if (idx >= 0) {
+            this.waiters.splice(idx, 1);
+          }
+          reject(new Error('ABORTED'));
+        };
+        waiter.onAbort = onAbort;
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+      this.waiters.push(waiter);
+    });
+  }
+
+  release(limit: number): void {
+    this.active = Math.max(0, this.active - 1);
+    const safeLimit = Math.max(1, limit);
+    while (this.active < safeLimit && this.waiters.length > 0) {
+      const next = this.waiters.shift()!;
+      if (next.signal && next.onAbort) {
+        next.signal.removeEventListener('abort', next.onAbort);
+      }
+      if (next.signal?.aborted) {
+        next.reject(new Error('ABORTED'));
+        continue;
+      }
+      this.active += 1;
+      next.resolve();
+    }
+  }
+}
+
+export class CentralOrchestrator {
+  private readonly broadcast: BroadcastFn;
+  private readonly store: NexusStore;
+  private readonly registry: AdapterRegistry;
+  private readonly eventBus = new EventEmitter();
+  private readonly semaphore = new ConcurrencySemaphore();
+
+  private activeControllers = new Map<string, AbortController>();
+  private activeRunPromises = new Map<string, Promise<void>>();
+  private pausedCheckpoints = new Map<string, PausedExecutionCheckpoint>(); // keyed by approvalId
+  private sessions = new Map<string, string>(); // key: `${conversationId}:${agentId}` -> sessionId
+  private cancelReasons = new Map<string, 'user' | 'timeout' | 'replaced'>();
+
+  constructor(
+    broadcast: BroadcastFn,
+    store: NexusStore = nexusStore,
+    registry: AdapterRegistry = adapterRegistry
+  ) {
+    this.broadcast = broadcast;
+    this.store = store;
+    this.registry = registry;
+  }
+
+  onEvent(eventName: OrchestratorEventName, listener: (payload: Record<string, unknown>) => void): () => void {
+    this.eventBus.on(eventName, listener);
+    return () => {
+      this.eventBus.off(eventName, listener);
+    };
+  }
+
+  private emitLifecycle(eventName: OrchestratorEventName, payload: Record<string, unknown>): void {
+    this.eventBus.emit(eventName, payload);
+  }
+
+  getActiveConcurrency(): number {
+    return this.semaphore.activeCount;
+  }
+
+  getPendingCheckpointCount(): number {
+    return this.pausedCheckpoints.size;
+  }
+
+  async waitForConversationIdle(conversationId: string): Promise<void> {
+    const active = this.activeRunPromises.get(conversationId);
+    if (active) {
+      await active;
+    }
+  }
+
+  private emitAudit(
+    projectId: string | null,
+    actor: string,
+    action: string,
+    severity: AuditLogEntry['severity'],
+    details: string
+  ) {
     const entry: AuditLogEntry = {
       id: `audit-${crypto.randomUUID().slice(0, 8)}`,
       projectId,
@@ -39,53 +172,87 @@ export class CentralOrchestrator {
       severity,
       details: redactSecrets(details),
     };
-    nexusStore.addAuditLog(entry);
+    this.store.addAuditLog(entry);
     this.broadcast({ type: 'audit:created', payload: entry });
   }
 
   private setAgentStatus(agentId: string, status: ConnectionStatus, latencyMs?: number | null) {
-    const agent = nexusStore.getAgent(agentId);
+    const agent = this.store.getAgent(agentId);
     if (!agent) return;
     agent.status = status;
     if (typeof latencyMs !== 'undefined') {
       agent.lastLatencyMs = latencyMs;
     }
-    nexusStore.upsertAgent(agent);
+    this.store.upsertAgent(agent);
     this.broadcast({ type: 'agent:status', payload: { agentId, status, lastLatencyMs: agent.lastLatencyMs } });
   }
 
-  private updateQueue(items: QueueItem[]) {
-    nexusStore.setQueue(items);
-    this.broadcast({ type: 'queue:updated', payload: items });
+  private updateConversationQueue(conversationId: string, items: QueueItem[]) {
+    const combinedQueue = this.store.setConversationQueue(conversationId, items);
+    this.broadcast({ type: 'queue:updated', payload: combinedQueue, conversationId });
   }
 
-  cancelConversation(conversationId: string): boolean {
+  cancelConversation(conversationId: string, reason: 'user' | 'timeout' | 'replaced' = 'user'): boolean {
     const controller = this.activeControllers.get(conversationId);
-    const conv = nexusStore.getConversation(conversationId);
+    const conv = this.store.getConversation(conversationId);
+    let cancelledAnything = false;
+
     if (controller) {
+      this.cancelReasons.set(conversationId, reason);
       controller.abort();
       this.activeControllers.delete(conversationId);
+      cancelledAnything = true;
     }
+
+    // Discard any paused approval checkpoints bound to this conversation
+    for (const [approvalId, cp] of this.pausedCheckpoints.entries()) {
+      if (cp.conversationId === conversationId) {
+        this.pausedCheckpoints.delete(approvalId);
+        cancelledAnything = true;
+      }
+    }
+
     if (conv) {
       conv.isRunning = false;
+      conv.pausedForApprovalId = null;
       conv.updatedAt = new Date().toISOString();
-      nexusStore.upsertConversation(conv);
+      this.store.upsertConversation(conv);
       this.broadcast({ type: 'conversation:updated', payload: conv });
-      this.emitAudit(conv.projectId, 'Usuário', 'orchestrator.cancelled', 'warning', `Execução cancelada na conversa "${conv.title}".`);
+      if (reason !== 'replaced') {
+        this.emitAudit(
+          conv.projectId,
+          reason === 'timeout' ? 'Orquestrador Central' : 'Usuário',
+          reason === 'timeout' ? 'orchestrator.timeout' : 'orchestrator.cancelled',
+          'warning',
+          reason === 'timeout'
+            ? `Timeout atingido na conversa "${conv.title}".`
+            : `Execução cancelada na conversa "${conv.title}".`
+        );
+      }
     }
-    const remainingQueue = nexusStore
-      .getSnapshot()
-      .queue.map((q) => (q.conversationId === conversationId && q.status !== 'completed' ? { ...q, status: 'cancelled' as const } : q));
-    this.updateQueue(remainingQueue);
-    return Boolean(controller);
+
+    const currentQueue = this.store.getConversationQueue(conversationId);
+    if (currentQueue.length > 0) {
+      const updatedQueue = currentQueue.map((q) =>
+        q.status === 'queued' || q.status === 'running' || q.status === 'paused'
+          ? { ...q, status: 'cancelled' as const }
+          : q
+      );
+      this.updateConversationQueue(conversationId, updatedQueue);
+    }
+
+    if (cancelledAnything) {
+      this.emitLifecycle('conversation:cancelled', { conversationId, reason });
+    }
+    return cancelledAnything;
   }
 
   async handleUserMessage(payload: SendMessagePayload): Promise<{ userMessage: ProtocolMessage; plannedCount: number }> {
-    const conv = nexusStore.getConversation(payload.conversationId);
+    const conv = this.store.getConversation(payload.conversationId);
     if (!conv) {
       throw new Error('Conversa não encontrada.');
     }
-    const project = nexusStore.getProject(conv.projectId);
+    const project = this.store.getProject(conv.projectId);
     if (!project) {
       throw new Error('Projeto da conversa não encontrado.');
     }
@@ -95,19 +262,20 @@ export class CentralOrchestrator {
       throw new Error('A mensagem não pode estar vazia.');
     }
 
-    // Cancel any existing run in this room cleanly before starting a new turn sequence
-    if (this.activeControllers.has(conv.id)) {
-      this.cancelConversation(conv.id);
+    // Cancel any existing active or paused run in THIS conversation only (never affecting other rooms)
+    if (this.activeControllers.has(conv.id) || conv.pausedForApprovalId) {
+      this.cancelConversation(conv.id, 'replaced');
     }
 
-    const allAgents = nexusStore.getAgents();
+    const allAgents = this.store.getAgents();
+    const maxRounds = Math.min(conv.maxRounds, this.store.getSnapshot().settings.maxRounds);
     const { turns, parsedMentions } = planCollaborationTurns({
       mode: conv.mode,
       participantIds: conv.participantIds,
       allAgents,
       leaderAgentId: conv.leaderAgentId,
       content: cleanContent,
-      maxRounds: Math.min(conv.maxRounds, nexusStore.getSnapshot().settings.maxRounds),
+      maxRounds,
       explicitTargetIds: payload.targetAgentIds,
     });
 
@@ -134,8 +302,14 @@ export class CentralOrchestrator {
       },
     };
 
-    nexusStore.addMessage(userMessage);
+    this.store.addMessage(userMessage);
     this.broadcast({ type: 'message:created', payload: userMessage });
+    this.emitLifecycle('prompt:received', {
+      conversationId: conv.id,
+      projectId: project.id,
+      messageId: userMessage.messageId,
+      plannedTurns: turns.length,
+    });
 
     // Notify if user mentioned an agent that is NOT selected in this conversation
     if (parsedMentions.excludedNonParticipants.length > 0) {
@@ -159,7 +333,7 @@ export class CentralOrchestrator {
           isSimulated: false,
         },
       };
-      nexusStore.addMessage(notice);
+      this.store.addMessage(notice);
       this.broadcast({ type: 'message:created', payload: notice });
     }
 
@@ -174,7 +348,8 @@ export class CentralOrchestrator {
         recipientIds: ['user'],
         parentMessageId: userMessage.messageId,
         messageType: 'error',
-        content: 'Nenhum agente participante ativo está selecionado nesta conversa. Selecione ao menos um agente acima para iniciar a colaboração.',
+        content:
+          'Nenhum agente participante ativo está selecionado nesta conversa. Selecione ao menos um agente acima para iniciar a colaboração.',
         attachments: [],
         timestamp: new Date().toISOString(),
         status: 'error',
@@ -184,79 +359,134 @@ export class CentralOrchestrator {
           isSimulated: false,
         },
       };
-      nexusStore.addMessage(emptyNotice);
+      this.store.addMessage(emptyNotice);
       this.broadcast({ type: 'message:created', payload: emptyNotice });
       return { userMessage, plannedCount: 0 };
     }
 
-    // Launch asynchronous orchestration pipeline
-    void this.executeTurnPlan(conv.id, userMessage, turns);
+    this.launchExecution(conv.id, {
+      userMessage,
+      turns,
+      priorCompletedQueue: [],
+      parentMessageId: userMessage.messageId,
+      lastSenderId: 'user',
+      edgeCounts: new Map<string, number>(),
+      maxRounds,
+      allowDynamicHandoffs: true,
+    });
 
     return { userMessage, plannedCount: turns.length };
   }
 
-  private async executeTurnPlan(
+  private launchExecution(
     conversationId: string,
-    userMessage: ProtocolMessage,
-    initialTurns: ReturnType<typeof planCollaborationTurns>['turns']
-  ) {
-    const conv = nexusStore.getConversation(conversationId);
+    params: {
+      userMessage: ProtocolMessage;
+      turns: PlannedTurn[];
+      priorCompletedQueue: QueueItem[];
+      parentMessageId: string;
+      lastSenderId: string;
+      edgeCounts: Map<string, number>;
+      maxRounds: number;
+      allowDynamicHandoffs: boolean;
+    }
+  ): Promise<void> {
+    const runPromise = this.executeTurnQueue(conversationId, params).finally(() => {
+      if (this.activeRunPromises.get(conversationId) === runPromise) {
+        this.activeRunPromises.delete(conversationId);
+      }
+    });
+    this.activeRunPromises.set(conversationId, runPromise);
+    return runPromise;
+  }
+
+  private async executeTurnQueue(
+    conversationId: string,
+    params: {
+      userMessage: ProtocolMessage;
+      turns: PlannedTurn[];
+      priorCompletedQueue: QueueItem[];
+      parentMessageId: string;
+      lastSenderId: string;
+      edgeCounts: Map<string, number>;
+      maxRounds: number;
+      allowDynamicHandoffs: boolean;
+    }
+  ): Promise<void> {
+    const conv = this.store.getConversation(conversationId);
     if (!conv) return;
-    const project = nexusStore.getProject(conv.projectId);
+    const project = this.store.getProject(conv.projectId);
     if (!project) return;
 
     const controller = new AbortController();
     this.activeControllers.set(conversationId, controller);
+    this.cancelReasons.delete(conversationId);
 
-    const settings = nexusStore.getSnapshot().settings;
+    const settings = this.store.getSnapshot().settings;
+    const timeoutMs = Math.max(1500, settings.timeoutMs);
     const timeoutTimer = setTimeout(() => {
-      controller.abort();
-    }, Math.max(5000, settings.timeoutMs));
+      if (!controller.signal.aborted) {
+        this.cancelReasons.set(conversationId, 'timeout');
+        controller.abort();
+      }
+    }, timeoutMs);
 
     conv.isRunning = true;
-    conv.currentRound = 0;
+    conv.pausedForApprovalId = null;
     conv.updatedAt = new Date().toISOString();
-    nexusStore.upsertConversation(conv);
+    this.store.upsertConversation(conv);
     this.broadcast({ type: 'conversation:updated', payload: conv });
 
-    const edgeCounts = new Map<string, number>();
-    const allAgents = nexusStore.getAgents();
+    const allAgents = this.store.getAgents();
     const participatingAgents = conv.participantIds
       .map((id) => allAgents.find((a) => a.id === id))
       .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
-    // Strictly isolate context to this project only
+    // Strictly isolate context to this conversation's project only
     const isolated = isolateProjectContext(
       project.id,
-      nexusStore.getSnapshot().memory,
+      this.store.getSnapshot().memory,
       project.permanentRules
     );
 
-    const queueItems: QueueItem[] = initialTurns.map((t, idx) => {
-      const ag = nexusStore.getAgent(t.agentId);
-      return {
-        id: `q-${conversationId.slice(-5)}-${idx}`,
-        conversationId,
-        agentId: t.agentId,
-        agentName: ag?.name ?? t.agentId,
-        taskLabel: `${t.roleLabel} · R${t.round}`,
-        round: t.round,
-        status: 'queued',
-      };
-    });
-    this.updateQueue(queueItems);
+    const turnsQueue: PlannedTurn[] = [...params.turns];
+    const queueItems: QueueItem[] = [
+      ...params.priorCompletedQueue,
+      ...turnsQueue.map((t, idx) => {
+        const ag = this.store.getAgent(t.agentId);
+        return {
+          id: `q-${conversationId.slice(-5)}-${params.priorCompletedQueue.length + idx}-${crypto.randomUUID().slice(0, 4)}`,
+          conversationId,
+          agentId: t.agentId,
+          agentName: ag?.name ?? t.agentId,
+          taskLabel: `${t.roleLabel} · R${t.round}`,
+          round: t.round,
+          status: 'queued' as const,
+        };
+      }),
+    ];
+    this.updateConversationQueue(conversationId, queueItems);
 
-    let parentId = userMessage.messageId;
-    let lastSenderId = 'user';
-    const maxRounds = Math.min(conv.maxRounds, settings.maxRounds);
+    let parentId = params.parentMessageId;
+    let lastSenderId = params.lastSenderId;
+    const edgeCounts = params.edgeCounts;
+    const maxRounds = params.maxRounds;
+    let pausedForApproval = false;
 
     try {
-      for (let i = 0; i < initialTurns.length; i++) {
+      for (let i = 0; i < turnsQueue.length; i++) {
         if (controller.signal.aborted) break;
 
-        const turn = initialTurns[i];
-        const agent = nexusStore.getAgent(turn.agentId);
-        if (!agent || !agent.enabled) continue;
+        const queueOffset = params.priorCompletedQueue.length + i;
+        const turn = turnsQueue[i];
+        const agent = this.store.getAgent(turn.agentId);
+        if (!agent || !agent.enabled) {
+          if (queueItems[queueOffset]) {
+            queueItems[queueOffset].status = 'cancelled';
+            this.updateConversationQueue(conversationId, [...queueItems]);
+          }
+          continue;
+        }
 
         const loopCheck = checkLoopAndLimits({
           currentRound: turn.round,
@@ -266,78 +496,107 @@ export class CentralOrchestrator {
           recipientId: agent.id,
         });
         if (!loopCheck.allowed) {
-          this.emitAudit(project.id, 'Orquestrador Central', 'loop_guard.triggered', 'warning', loopCheck.reason ?? 'Loop halted');
+          this.emitAudit(
+            project.id,
+            'Orquestrador Central',
+            'loop_guard.triggered',
+            'warning',
+            loopCheck.reason ?? 'Loop halted'
+          );
+          if (queueItems[queueOffset]) {
+            queueItems[queueOffset].status = 'cancelled';
+            this.updateConversationQueue(conversationId, [...queueItems]);
+          }
           break;
         }
         edgeCounts.set(`${lastSenderId}->${agent.id}`, (edgeCounts.get(`${lastSenderId}->${agent.id}`) ?? 0) + 1);
 
-        // Update queue & statuses
-        queueItems[i].status = 'running';
-        this.updateQueue([...queueItems]);
+        // Enforce global concurrency cap across simultaneous conversations
+        const concurrencyLimit = Math.max(1, this.store.getSnapshot().settings.maxConcurrency);
+        let slotAcquired = false;
+        try {
+          await this.semaphore.acquire(concurrencyLimit, controller.signal);
+          slotAcquired = true;
+        } catch {
+          if (queueItems[queueOffset]) {
+            queueItems[queueOffset].status = 'cancelled';
+            this.updateConversationQueue(conversationId, [...queueItems]);
+          }
+          break;
+        }
 
         const originalStatus: ConnectionStatus = agent.isSimulated ? 'simulation' : agent.status;
-        this.setAgentStatus(agent.id, 'working');
-
-        conv.currentRound = turn.round;
-        nexusStore.upsertConversation(conv);
-        this.broadcast({ type: 'conversation:updated', payload: conv });
-
-        const adapter = adapterRegistry.resolve(agent);
-        const sessionKey = `${conversationId}:${agent.id}`;
-        const existingSessionId = this.sessions.get(sessionKey);
-        const session = existingSessionId
-          ? await adapter.resumeSession(agent, existingSessionId, conversationId)
-          : await adapter.createSession(agent, conversationId);
-        this.sessions.set(sessionKey, session.sessionId);
-
         const messageId = `msg-${crypto.randomUUID().slice(0, 10)}`;
-        const startedAt = Date.now();
-
-        const placeholder: ProtocolMessage = {
-          messageId,
-          conversationId,
-          taskId: null,
-          senderId: agent.id,
-          senderName: agent.name,
-          senderRole: 'agent',
-          recipientIds: turn.recipientIds,
-          parentMessageId: parentId,
-          messageType: turn.messageType,
-          content: '',
-          attachments: [],
-          timestamp: new Date().toISOString(),
-          status: 'streaming',
-          metadata: {
-            modelUsed: agent.model,
-            provider: agent.provider,
-            roundNumber: turn.round,
-            collaborationMode: conv.mode,
-            isSimulated: agent.isSimulated,
-            references: [
-              ...isolated.rules.slice(0, 1).map((r) => ({
-                id: `ref-${r.id}`,
-                label: r.title,
-                sourceType: 'rule' as const,
-                refId: r.id,
-              })),
-              ...isolated.memory.slice(0, 1).map((m) => ({
-                id: `ref-${m.id}`,
-                label: m.title,
-                sourceType: 'memory' as const,
-                refId: m.id,
-              })),
-            ],
-          },
-        };
-
-        nexusStore.addMessage(placeholder);
-        this.broadcast({ type: 'message:created', payload: placeholder });
-
         let finalContent = '';
-        let finalAttachments = placeholder.attachments;
-        let estimatedTokens = 0;
 
         try {
+          queueItems[queueOffset].status = 'running';
+          this.updateConversationQueue(conversationId, [...queueItems]);
+
+          this.setAgentStatus(agent.id, 'working');
+          this.emitLifecycle('turn:started', {
+            conversationId,
+            agentId: agent.id,
+            round: turn.round,
+            messageType: turn.messageType,
+          });
+
+          conv.currentRound = turn.round;
+          this.store.upsertConversation(conv);
+          this.broadcast({ type: 'conversation:updated', payload: conv });
+
+          const adapter = this.registry.resolve(agent);
+          const sessionKey = `${conversationId}:${agent.id}`;
+          const existingSessionId = this.sessions.get(sessionKey);
+          const session = existingSessionId
+            ? await adapter.resumeSession(agent, existingSessionId, conversationId)
+            : await adapter.createSession(agent, conversationId);
+          this.sessions.set(sessionKey, session.sessionId);
+
+          const startedAt = Date.now();
+          const placeholder: ProtocolMessage = {
+            messageId,
+            conversationId,
+            taskId: null,
+            senderId: agent.id,
+            senderName: agent.name,
+            senderRole: 'agent',
+            recipientIds: turn.recipientIds,
+            parentMessageId: parentId,
+            messageType: turn.messageType,
+            content: '',
+            attachments: [],
+            timestamp: new Date().toISOString(),
+            status: 'streaming',
+            metadata: {
+              modelUsed: agent.model,
+              provider: agent.provider,
+              roundNumber: turn.round,
+              collaborationMode: conv.mode,
+              isSimulated: agent.isSimulated,
+              references: [
+                ...isolated.rules.slice(0, 1).map((r) => ({
+                  id: `ref-${r.id}`,
+                  label: r.title,
+                  sourceType: 'rule' as const,
+                  refId: r.id,
+                })),
+                ...isolated.memory.slice(0, 1).map((m) => ({
+                  id: `ref-${m.id}`,
+                  label: m.title,
+                  sourceType: 'memory' as const,
+                  refId: m.id,
+                })),
+              ],
+            },
+          };
+
+          this.store.addMessage(placeholder);
+          this.broadcast({ type: 'message:created', payload: placeholder });
+
+          let finalAttachments = placeholder.attachments;
+          let estimatedTokens = 0;
+
           for await (const chunk of adapter.streamResponse({
             session,
             agent,
@@ -347,8 +606,8 @@ export class CentralOrchestrator {
             roleLabel: turn.roleLabel,
             directive: turn.directive,
             messageType: turn.messageType,
-            userPrompt: userMessage.content,
-            previousMessages: nexusStore.getMessagesForConversation(conversationId),
+            userPrompt: params.userMessage.content,
+            previousMessages: this.store.getMessagesForConversation(conversationId),
             projectRules: isolated.rules,
             relevantMemory: isolated.memory,
             participatingAgents,
@@ -374,9 +633,9 @@ export class CentralOrchestrator {
           const latencyMs = Date.now() - startedAt;
           const peerMentions = parseMentions(finalContent, conv.participantIds, allAgents);
 
-          // Handle Autonomous Mode approval gate creation
+          // Check human approval gate
           let approvalId: string | undefined;
-          if (turn.messageType === 'approval_request' && settings.requireApprovalForWrite) {
+          if (turn.messageType === 'approval_request' && this.store.getSnapshot().settings.requireApprovalForWrite) {
             const approval: ApprovalItem = {
               id: `appr-${crypto.randomUUID().slice(0, 8)}`,
               projectId: project.id,
@@ -386,19 +645,19 @@ export class CentralOrchestrator {
               requestedByAgentName: agent.name,
               actionType: 'write_files',
               title: `Aprovar execução autônoma — ${project.name}`,
-              description: `Solicitação pausada por ${agent.name} para "${userMessage.content.slice(0, 80)}".`,
+              description: `Execução pausada por ${agent.name} para "${params.userMessage.content.slice(0, 80)}".`,
               targetPath: finalAttachments[0]?.path ?? 'src/services/orchestratorPolicy.ts',
               proposedDiff: finalAttachments[0]?.content,
               status: 'pending',
               createdAt: new Date().toISOString(),
             };
             approvalId = approval.id;
-            nexusStore.upsertApproval(approval);
+            this.store.upsertApproval(approval);
             this.broadcast({ type: 'approval:updated', payload: approval });
             this.emitAudit(project.id, agent.name, 'approval.requested', 'warning', approval.title);
           }
 
-          const completed = nexusStore.updateMessage(messageId, {
+          const completed = this.store.updateMessage(messageId, {
             content: finalContent,
             attachments: finalAttachments,
             status: approvalId ? 'awaiting_approval' : 'completed',
@@ -415,57 +674,287 @@ export class CentralOrchestrator {
             this.broadcast({ type: 'message:updated', payload: completed });
           }
 
-          // Update usage counters honestly
           agent.usage = {
             requestsCount: agent.usage.requestsCount + 1,
             estimatedTokens: agent.usage.estimatedTokens + estimatedTokens,
             isDemoMetric: agent.isSimulated,
           };
-          nexusStore.upsertAgent(agent);
+          this.store.upsertAgent(agent);
           this.setAgentStatus(agent.id, originalStatus, latencyMs);
 
-          queueItems[i].status = 'completed';
-          this.updateQueue([...queueItems]);
+          queueItems[queueOffset].status = 'completed';
+          this.emitLifecycle('turn:completed', {
+            conversationId,
+            agentId: agent.id,
+            messageId,
+            round: turn.round,
+            approvalId: approvalId ?? null,
+          });
 
           parentId = messageId;
           lastSenderId = agent.id;
+
+          // PAUSE & CHECKPOINT ON APPROVAL GATE
+          if (approvalId) {
+            let remainingTurns = turnsQueue.slice(i + 1);
+            if (remainingTurns.length === 0) {
+              // Ensure approving ALWAYS executes a verifiable post-approval continuation step
+              const executorId = turn.dependsOnAgentId && this.store.getAgent(turn.dependsOnAgentId)
+                ? turn.dependsOnAgentId
+                : agent.id;
+              remainingTurns = [
+                {
+                  stepIndex: turnsQueue.length,
+                  round: turn.round + 1,
+                  agentId: executorId,
+                  recipientIds: ['user', agent.id],
+                  messageType: 'task_result',
+                  directive:
+                    'Resume after explicit human approval, confirm authorized delivery, and summarize applied changes.',
+                  roleLabel: 'Post-Approval Execution',
+                  dependsOnAgentId: agent.id,
+                },
+              ];
+              const execAgent = this.store.getAgent(executorId);
+              queueItems.push({
+                id: `q-${conversationId.slice(-5)}-resume-${crypto.randomUUID().slice(0, 4)}`,
+                conversationId,
+                agentId: executorId,
+                agentName: execAgent?.name ?? executorId,
+                taskLabel: `Post-Approval Execution · R${turn.round + 1}`,
+                round: turn.round + 1,
+                status: 'paused',
+              });
+            } else {
+              for (let j = queueOffset + 1; j < queueItems.length; j++) {
+                queueItems[j].status = 'paused';
+              }
+            }
+
+            const checkpoint: PausedExecutionCheckpoint = {
+              approvalId,
+              conversationId,
+              projectId: project.id,
+              userMessage: params.userMessage,
+              remainingTurns,
+              completedQueueItems: queueItems.slice(0, queueOffset + 1).map((q) => ({ ...q })),
+              parentMessageId: messageId,
+              lastSenderId: agent.id,
+              edgeCounts: new Map(edgeCounts),
+              maxRounds: Math.max(maxRounds, remainingTurns[remainingTurns.length - 1]?.round ?? maxRounds),
+            };
+            this.pausedCheckpoints.set(approvalId, checkpoint);
+
+            pausedForApproval = true;
+            conv.pausedForApprovalId = approvalId;
+            conv.isRunning = false;
+            conv.updatedAt = new Date().toISOString();
+            this.store.upsertConversation(conv);
+            this.broadcast({ type: 'conversation:updated', payload: conv });
+            this.updateConversationQueue(conversationId, [...queueItems]);
+            this.emitLifecycle('approval:paused', {
+              conversationId,
+              approvalId,
+              remainingCount: remainingTurns.length,
+            });
+            break;
+          }
+
+          // EVENT-DRIVEN DYNAMIC AGENT-TO-AGENT ROUTING
+          if (params.allowDynamicHandoffs && !controller.signal.aborted) {
+            const extraction = extractAgentRoutingIntents({
+              content: finalContent,
+              senderAgent: agent,
+              participantIds: conv.participantIds,
+              allAgents: this.store.getAgents(),
+              projectPermissions: project.permissions,
+            });
+
+            for (const blocked of extraction.blockedEscalations) {
+              this.emitAudit(
+                project.id,
+                'Orquestrador Central',
+                'permission.escalation_blocked',
+                'warning',
+                `${agent.name} -> ${blocked.targetAgentName}: ${blocked.reason}`
+              );
+            }
+
+            const highestScheduledRound = turnsQueue.reduce((max, t) => Math.max(max, t.round), turn.round);
+            let nextRoundNumber = highestScheduledRound + 1;
+
+            for (const intent of extraction.intents) {
+              if (nextRoundNumber > maxRounds || turnsQueue.length >= maxRounds) {
+                break;
+              }
+              const alreadyUpcoming = turnsQueue.slice(i + 1).some((t) => t.agentId === intent.targetAgentId);
+              if (alreadyUpcoming) continue;
+
+              const handoffCheck = checkLoopAndLimits({
+                currentRound: nextRoundNumber,
+                maxRounds,
+                edgeCounts,
+                senderId: agent.id,
+                recipientId: intent.targetAgentId,
+              });
+              if (!handoffCheck.allowed) {
+                this.emitAudit(
+                  project.id,
+                  'Orquestrador Central',
+                  'loop_guard.handoff_blocked',
+                  'warning',
+                  handoffCheck.reason ?? 'Handoff blocked by loop guard'
+                );
+                continue;
+              }
+
+              const targetPeer = this.store.getAgent(intent.targetAgentId);
+              if (!targetPeer || !targetPeer.enabled) continue;
+
+              const dynamicTurn: PlannedTurn = {
+                stepIndex: turnsQueue.length,
+                round: nextRoundNumber,
+                agentId: intent.targetAgentId,
+                recipientIds: [agent.id, 'user'],
+                messageType: intent.messageType,
+                directive: intent.directive,
+                roleLabel: intent.roleLabel,
+                dependsOnAgentId: agent.id,
+              };
+              turnsQueue.push(dynamicTurn);
+
+              const dynamicQueueItem: QueueItem = {
+                id: `q-${conversationId.slice(-5)}-dyn-${crypto.randomUUID().slice(0, 4)}`,
+                conversationId,
+                agentId: targetPeer.id,
+                agentName: targetPeer.name,
+                taskLabel: `${intent.roleLabel} · R${nextRoundNumber}`,
+                round: nextRoundNumber,
+                status: 'queued',
+              };
+              queueItems.push(dynamicQueueItem);
+
+              this.emitLifecycle('handoff:requested', {
+                conversationId,
+                fromAgentId: agent.id,
+                toAgentId: targetPeer.id,
+                intentKind: intent.intentKind,
+                round: nextRoundNumber,
+              });
+              this.emitLifecycle('turn:enqueued', {
+                conversationId,
+                agentId: targetPeer.id,
+                round: nextRoundNumber,
+                dynamic: true,
+              });
+              this.emitAudit(
+                project.id,
+                agent.name,
+                'orchestrator.dynamic_handoff',
+                'info',
+                `Encaminhamento dinâmico (${intent.intentKind}) de ${agent.name} para ${targetPeer.name} na rodada R${nextRoundNumber}.`
+              );
+
+              nextRoundNumber += 1;
+            }
+          }
+
+          this.updateConversationQueue(conversationId, [...queueItems]);
         } catch (err) {
-          const isAbort = err instanceof Error && err.message === 'ABORTED';
-          const updated = nexusStore.updateMessage(messageId, {
-            content: finalContent || (isAbort ? '*Execução interrompida pelo usuário ou timeout.*' : '*Erro durante processamento do adaptador.*'),
+          const isAbort = (err instanceof Error && err.message === 'ABORTED') || controller.signal.aborted;
+          const cancelReason = this.cancelReasons.get(conversationId) ?? 'user';
+          const errorDetail = err instanceof Error ? err.message : 'Erro desconhecido no adaptador.';
+
+          const updated = this.store.updateMessage(messageId, {
+            content:
+              finalContent ||
+              (isAbort
+                ? cancelReason === 'timeout'
+                  ? '*Execução interrompida por limite de timeout configurado.*'
+                  : '*Execução interrompida pelo usuário.*'
+                : `*Erro durante processamento do adaptador: ${redactSecrets(errorDetail)}*`),
             status: isAbort ? 'cancelled' : 'error',
           });
           if (updated) this.broadcast({ type: 'message:updated', payload: updated });
+
           this.setAgentStatus(agent.id, originalStatus);
-          queueItems[i].status = isAbort ? 'cancelled' : 'error';
-          this.updateQueue([...queueItems]);
+          if (queueItems[queueOffset]) {
+            queueItems[queueOffset].status = isAbort ? 'cancelled' : 'error';
+          }
+          if (isAbort) {
+            for (let j = queueOffset + 1; j < queueItems.length; j++) {
+              if (queueItems[j].status === 'queued') {
+                queueItems[j].status = 'cancelled';
+              }
+            }
+          } else {
+            this.emitAudit(
+              project.id,
+              agent.name,
+              'orchestrator.adapter_error',
+              'error',
+              `Falha no turno R${turn.round} de ${agent.name}: ${errorDetail}`
+            );
+            this.emitLifecycle('conversation:error', {
+              conversationId,
+              agentId: agent.id,
+              error: errorDetail,
+            });
+          }
+          this.updateConversationQueue(conversationId, [...queueItems]);
           if (isAbort) break;
+        } finally {
+          if (slotAcquired) {
+            this.semaphore.release(Math.max(1, this.store.getSnapshot().settings.maxConcurrency));
+          }
         }
       }
     } finally {
       clearTimeout(timeoutTimer);
-      this.activeControllers.delete(conversationId);
-      const latestConv = nexusStore.getConversation(conversationId);
+      if (this.activeControllers.get(conversationId) === controller) {
+        this.activeControllers.delete(conversationId);
+      }
+      const latestConv = this.store.getConversation(conversationId);
       if (latestConv) {
         latestConv.isRunning = false;
+        if (!pausedForApproval) {
+          latestConv.pausedForApprovalId = null;
+        }
         latestConv.updatedAt = new Date().toISOString();
-        nexusStore.upsertConversation(latestConv);
+        this.store.upsertConversation(latestConv);
         this.broadcast({ type: 'conversation:updated', payload: latestConv });
       }
-      this.broadcast({ type: 'state:sync', payload: { agents: nexusStore.getAgents() } });
+      this.broadcast({ type: 'state:sync', payload: { agents: this.store.getAgents() } });
+      if (!pausedForApproval && !controller.signal.aborted) {
+        this.emitLifecycle('conversation:completed', { conversationId });
+      }
     }
   }
 
   resolveApproval(approvalId: string, decision: 'approved' | 'rejected'): ApprovalItem | null {
-    const snap = nexusStore.getSnapshot();
+    const snap = this.store.getSnapshot();
     const existing = snap.approvals.find((a) => a.id === approvalId);
     if (!existing) return null;
+    if (existing.status !== 'pending') {
+      return existing;
+    }
 
     existing.status = decision;
     existing.decidedBy = 'Usuário';
     existing.decidedAt = new Date().toISOString();
-    nexusStore.upsertApproval(existing);
+    this.store.upsertApproval(existing);
     this.broadcast({ type: 'approval:updated', payload: existing });
+
+    const checkpoint = this.pausedCheckpoints.get(approvalId);
+    this.pausedCheckpoints.delete(approvalId);
+
+    const conv = this.store.getConversation(existing.conversationId);
+    if (conv && conv.pausedForApprovalId === approvalId) {
+      conv.pausedForApprovalId = null;
+      conv.updatedAt = new Date().toISOString();
+      this.store.upsertConversation(conv);
+      this.broadcast({ type: 'conversation:updated', payload: conv });
+    }
 
     const resultMsg: ProtocolMessage = {
       messageId: `msg-${crypto.randomUUID().slice(0, 10)}`,
@@ -479,8 +968,10 @@ export class CentralOrchestrator {
       messageType: 'approval_result',
       content:
         decision === 'approved'
-          ? `**Aprovação concedida:** "${existing.title}" autorizada pelo usuário. O fluxo pode prosseguir dentro das permissões do workspace.`
-          : `**Aprovação rejeitada:** "${existing.title}" foi bloqueada pelo usuário. Nenhuma alteração foi aplicada.`,
+          ? checkpoint
+            ? `**Aprovação concedida:** "${existing.title}" autorizada pelo usuário. Retomando execução (${checkpoint.remainingTurns.length} etapa restante).`
+            : `**Aprovação concedida:** "${existing.title}" autorizada pelo usuário.`
+          : `**Aprovação rejeitada:** "${existing.title}" foi bloqueada pelo usuário. Fluxo encerrado e nenhuma etapa pós-aprovação será executada.`,
       attachments: [],
       timestamp: new Date().toISOString(),
       status: 'completed',
@@ -492,7 +983,7 @@ export class CentralOrchestrator {
       },
     };
 
-    nexusStore.addMessage(resultMsg);
+    this.store.addMessage(resultMsg);
     this.broadcast({ type: 'message:created', payload: resultMsg });
     this.emitAudit(
       existing.projectId,
@@ -501,6 +992,51 @@ export class CentralOrchestrator {
       decision === 'approved' ? 'info' : 'warning',
       `${existing.title} (${decision})`
     );
+
+    if (decision === 'approved' && checkpoint) {
+      this.emitAudit(
+        existing.projectId,
+        'Orquestrador Central',
+        'orchestrator.resumed_after_approval',
+        'info',
+        `Checkpoint retomado após aprovação ${approvalId} (${checkpoint.remainingTurns.length} etapa(s)).`
+      );
+      this.emitLifecycle('approval:resumed', {
+        conversationId: checkpoint.conversationId,
+        approvalId,
+        remainingCount: checkpoint.remainingTurns.length,
+      });
+
+      void this.launchExecution(checkpoint.conversationId, {
+        userMessage: checkpoint.userMessage,
+        turns: checkpoint.remainingTurns,
+        priorCompletedQueue: checkpoint.completedQueueItems,
+        parentMessageId: resultMsg.messageId,
+        lastSenderId: 'orchestrator',
+        edgeCounts: checkpoint.edgeCounts,
+        maxRounds: checkpoint.maxRounds,
+        allowDynamicHandoffs: false,
+      });
+    } else if (decision === 'rejected') {
+      const currentQueue = this.store.getConversationQueue(existing.conversationId);
+      if (currentQueue.length > 0) {
+        const updatedQueue = currentQueue.map((q) =>
+          q.status === 'paused' || q.status === 'queued' ? { ...q, status: 'cancelled' as const } : q
+        );
+        this.updateConversationQueue(existing.conversationId, updatedQueue);
+      }
+      this.emitAudit(
+        existing.projectId,
+        'Orquestrador Central',
+        'orchestrator.halted_after_rejection',
+        'warning',
+        `Execução interrompida após rejeição da aprovação ${approvalId}.`
+      );
+      this.emitLifecycle('approval:rejected', {
+        conversationId: existing.conversationId,
+        approvalId,
+      });
+    }
 
     return existing;
   }
