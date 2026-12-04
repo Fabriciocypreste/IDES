@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --nexus-bg-primary: #F5F7FA;
+  --nexus-bg-secondary: #FFFFFF;
+  --nexus-surface: #EDF2F7;
+  --nexus-surface-elevated: rgba(255, 255, 255, 0.82);
+  --nexus-border: #D4DEE9;
+  --nexus-accent: #316EB0;
+  --nexus-accent-soft: #528DCC;
+  --nexus-text-primary: #0F1724;
+  --nexus-text-secondary: #516278;
+  --nexus-success: #2A8C72;
+  --nexus-error: #C24B57;
+  --nexus-warning: #B58534;
+}
+
+.dark {
+  --nexus-bg-primary: #0B1018;
+  --nexus-bg-secondary: #111925;
+  --nexus-surface: #172230;
+  --nexus-surface-elevated: rgba(23, 34, 48, 0.72);
+  --nexus-border: #293748;
+  --nexus-accent: #528DCC;
+  --nexus-accent-soft: #83B8EF;
+  --nexus-text-primary: #E8EDF5;
+  --nexus-text-secondary: #92A2B6;
+  --nexus-success: #52B69A;
+  --nexus-error: #D46B75;
+  --nexus-warning: #D6AD68;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg-primary: var(--nexus-bg-primary);
+  --color-bg-secondary: var(--nexus-bg-secondary);
+  --color-surface: var(--nexus-surface);
+  --color-border-subtle: var(--nexus-border);
+  --color-accent: var(--nexus-accent);
+  --color-accent-light: var(--nexus-accent-soft);
+  --color-text-primary: var(--nexus-text-primary);
+  --color-text-secondary: var(--nexus-text-secondary);
+  --color-status-success: var(--nexus-success);
+  --color-status-error: var(--nexus-error);
+  --color-status-warning: var(--nexus-warning);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--nexus-bg-primary);
+    color: var(--nexus-text-primary);
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  * {
+    border-color: var(--nexus-border);
+  }
+}
+
+.nexus-glass {
+  background-color: var(--nexus-surface-elevated);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--nexus-border) 85%, transparent);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--nexus-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Cypreste AI Nexus",
+  "description": "Many intelligences. One mission. Multi-agent AI collaboration, orchestration, and IDE integration platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
