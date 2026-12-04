@@ -22,14 +22,14 @@
           "title": "Isolamento estrito por tenant e workspace",
           "content": "Toda consulta de cache ou banco deve incluir projectId/tenantId obrigatório. Nunca compartilhar estado entre projetos.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:48.954Z"
+          "updatedAt": "2026-12-04T09:01:54.464Z"
         },
         {
           "id": "rule-u2",
           "title": "Privilégio mínimo e aprovação em escrita",
           "content": "Apenas um agente pode deter lock de escrita por arquivo; revisores operam em somente leitura. Merge exige aprovação humana.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:48.954Z"
+          "updatedAt": "2026-12-04T09:01:54.464Z"
         }
       ],
       "documents": [
@@ -38,14 +38,14 @@
           "filename": "AGENTS.md",
           "kind": "AGENTS",
           "content": "# AGENTS.md — UniPlus\n\n- Codex: implementação em TypeScript estrito.\n- DeepSeek: auditoria de segurança e concorrência (read-only).\n- Copilot: testes unitários em node:test.\n- Nunca alterar regras permanentes sem aprovação explícita.",
-          "importedAt": "2026-12-04T08:25:48.954Z"
+          "importedAt": "2026-12-04T09:01:54.464Z"
         },
         {
           "id": "doc-u2",
           "filename": "README.md",
           "kind": "README",
           "content": "# UniPlus Core\n\nMonorepo modular em TypeScript com APIs REST, fila de eventos e camada de persistência desacoplada.",
-          "importedAt": "2026-12-04T08:25:48.954Z"
+          "importedAt": "2026-12-04T09:01:54.464Z"
         }
       ],
       "permissions": [
@@ -55,8 +55,8 @@
         "git",
         "run_commands"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "proj-btv",
@@ -77,7 +77,7 @@
           "title": "Orçamento de latência p99 <= 120ms",
           "content": "Qualquer alteração no pipeline de catálogo deve preservar tempo de resposta p99 abaixo de 120ms sem alocações redundantes.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:48.954Z"
+          "updatedAt": "2026-12-04T09:01:54.464Z"
         }
       ],
       "documents": [
@@ -86,7 +86,7 @@
           "filename": "README.md",
           "kind": "README",
           "content": "# BTV+ Streaming Engine\n\nServiço de orquestração de mídia, manifesto HLS e balanceamento de CDN.",
-          "importedAt": "2026-12-04T08:25:48.954Z"
+          "importedAt": "2026-12-04T09:01:54.464Z"
         }
       ],
       "permissions": [
@@ -95,8 +95,8 @@
         "write_files",
         "git"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "proj-playerflix",
@@ -117,7 +117,7 @@
           "title": "Zero regressão de acessibilidade e controles de teclado",
           "content": "Todos os controles de reprodução devem manter suporte completo a foco visível e atalhos de teclado.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:48.954Z"
+          "updatedAt": "2026-12-04T09:01:54.464Z"
         }
       ],
       "documents": [
@@ -126,7 +126,7 @@
           "filename": "AGENTS.md",
           "kind": "AGENTS",
           "content": "# AGENTS.md — PlayerFlix\n\nPriorizar bundle enxuto, decoders resilientes e testes de estado determinísticos.",
-          "importedAt": "2026-12-04T08:25:48.954Z"
+          "importedAt": "2026-12-04T09:01:54.464Z"
         }
       ],
       "permissions": [
@@ -134,8 +134,8 @@
         "read_files",
         "git"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     }
   ],
   "agents": [
@@ -164,7 +164,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": 42,
       "lastError": null,
       "usage": {
@@ -204,7 +204,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": 48,
       "lastError": null,
       "usage": {
@@ -245,7 +245,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": 39,
       "lastError": null,
       "usage": {
@@ -286,7 +286,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": 36,
       "lastError": null,
       "usage": {
@@ -328,7 +328,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": 44,
       "lastError": null,
       "usage": {
@@ -368,7 +368,7 @@
       "enabled": true,
       "isSimulated": false,
       "adapterType": "cli",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": null,
       "lastError": "Requer Local Agent Bridge (Desktop Windows 11) ou alternar para modo Simulação.",
       "usage": {
@@ -409,7 +409,7 @@
       "enabled": true,
       "isSimulated": false,
       "adapterType": "custom",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": null,
       "lastError": "Extensão ponte da IDE desconectada neste ambiente web.",
       "usage": {
@@ -448,7 +448,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": 38,
       "lastError": null,
       "usage": {
@@ -488,7 +488,7 @@
       "enabled": true,
       "isSimulated": false,
       "adapterType": "cli",
-      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastCheckedAt": "2026-12-04T09:01:54.464Z",
       "lastLatencyMs": null,
       "lastError": "Bridge local não detectada no ambiente web.",
       "usage": {
@@ -762,8 +762,8 @@
       "maxRounds": 4,
       "currentRound": 2,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "conv-uniplus-debate",
@@ -780,8 +780,8 @@
       "maxRounds": 4,
       "currentRound": 1,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "conv-btv-perf",
@@ -798,8 +798,8 @@
       "maxRounds": 4,
       "currentRound": 1,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "conv-playerflix-meeting",
@@ -815,8 +815,8 @@
       "maxRounds": 3,
       "currentRound": 0,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     }
   ],
   "messages": [
@@ -837,7 +837,7 @@
       "messageType": "user_message",
       "content": "@Codex implemente uma camada de cache com isolamento por projeto para o UniPlus. @DeepSeek revise concorrência e segurança.",
       "attachments": [],
-      "timestamp": "2026-12-04T08:11:48.954Z",
+      "timestamp": "2026-12-04T08:47:54.464Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "human",
@@ -873,7 +873,7 @@
           "content": "export class ScopedWorkspaceCache<T> { /* ... */ }"
         }
       ],
-      "timestamp": "2026-12-04T08:12:48.954Z",
+      "timestamp": "2026-12-04T08:48:54.464Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "codex-1",
@@ -912,7 +912,7 @@
       "messageType": "critique",
       "content": "### Auditoria Técnica & Revisão Crítica (Somente Leitura)\nAnalisei a implementação do **OpenAI Codex** e identifiquei dois ajustes importantes:\n\n| Item Auditado | Severidade | Recomendação |\n| :--- | :--- | :--- |\n| Separador `::` em chaves | Média | Validar/escapar `::` no `projectId` para impedir colisão entre workspaces |\n| Evicção FIFO vs LRU | Alta | Promover chave acessada no `get()` com `delete` + `set` para preservar itens quentes |\n| Limite de memória | Baixa | Adicionar `clearProject(projectId)` para descarte determinístico |\n\n@Copilot após o ajuste, crie casos de teste cobrindo isolamento entre `UniPlus` e `BTV+`.",
       "attachments": [],
-      "timestamp": "2026-12-04T08:13:48.954Z",
+      "timestamp": "2026-12-04T08:49:54.464Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "deepseek-reasoner",
@@ -950,7 +950,7 @@
       "messageType": "task_assignment",
       "content": "### Plano de Otimização HLS — BTV+\nContexto isolado do projeto **BTV+**. Vamos reduzir o parsing redundante do manifesto mantendo p99 <= 120ms.",
       "attachments": [],
-      "timestamp": "2026-12-04T07:45:48.954Z",
+      "timestamp": "2026-12-04T08:21:54.464Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "qwen3-coder",
@@ -988,8 +988,8 @@
       "progress": 75,
       "resultSummary": "Aguardando aplicação da promoção LRU e suíte de testes.",
       "priority": "high",
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "task-2",
@@ -1015,8 +1015,8 @@
       "progress": 50,
       "resultSummary": "Casos de regressão em elaboração.",
       "priority": "medium",
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "task-3",
@@ -1044,8 +1044,8 @@
       "progress": 90,
       "resultSummary": "Bloqueado aguardando autorização explícita do usuário.",
       "priority": "critical",
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "task-4",
@@ -1069,8 +1069,8 @@
       "progress": 45,
       "resultSummary": "Protótipo de scanner por índice em teste.",
       "priority": "high",
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "task-5",
@@ -1092,8 +1092,8 @@
       "progress": 30,
       "resultSummary": "Definição de migrações em andamento.",
       "priority": "medium",
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "task-6",
@@ -1117,8 +1117,8 @@
       "progress": 100,
       "resultSummary": "Aprovado sem ressalvas.",
       "priority": "high",
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     }
   ],
   "memory": [
@@ -1137,8 +1137,8 @@
         "protocolo",
         "adaptadores"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "mem-2",
@@ -1155,8 +1155,8 @@
         "segurança",
         "permissões"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "mem-3",
@@ -1174,8 +1174,8 @@
         "worktree",
         "concorrência"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "mem-4",
@@ -1192,8 +1192,8 @@
         "performance",
         "hls"
       ],
-      "createdAt": "2026-12-04T08:25:48.954Z",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z",
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     }
   ],
   "approvals": [
@@ -1210,7 +1210,7 @@
       "targetPath": "src/cache/ScopedWorkspaceCache.ts",
       "proposedDiff": "--- a/src/cache/ScopedWorkspaceCache.ts\n+++ b/src/cache/ScopedWorkspaceCache.ts\n@@ -8,6 +8,15 @@ export class ScopedWorkspaceCache<T> {\n+  get(projectId: string, key: string): T | undefined {\n+    const scopedKey = `${encodeURIComponent(projectId)}::${key}`;\n+    const entry = this.entries.get(scopedKey);\n+    if (!entry || entry.expiresAt < Date.now()) {\n+      this.entries.delete(scopedKey);\n+      return undefined;\n+    }\n+    // LRU touch\n+    this.entries.delete(scopedKey);\n+    this.entries.set(scopedKey, entry);\n+    return entry.value;\n+  }",
       "status": "pending",
-      "createdAt": "2026-12-04T08:25:48.954Z"
+      "createdAt": "2026-12-04T09:01:54.464Z"
     }
   ],
   "files": [
@@ -1229,7 +1229,7 @@
         "agent-copilot"
       ],
       "lastModifiedBy": "OpenAI Codex (Simulação)",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "file-u2",
@@ -1245,7 +1245,7 @@
         "agent-deepseek"
       ],
       "lastModifiedBy": "DeepSeek (Auditado)",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     },
     {
       "id": "file-b1",
@@ -1261,7 +1261,7 @@
         "agent-deepseek"
       ],
       "lastModifiedBy": "Qwen Code (Simulação)",
-      "updatedAt": "2026-12-04T08:25:48.954Z"
+      "updatedAt": "2026-12-04T09:01:54.464Z"
     }
   ],
   "terminals": [
@@ -1274,13 +1274,13 @@
       "lines": [
         {
           "id": "tl-1",
-          "timestamp": "2026-12-04T08:25:48.954Z",
+          "timestamp": "2026-12-04T09:01:54.464Z",
           "stream": "system",
           "text": "[Cypreste AI Nexus] Ambiente Web Cloud ativo. Comandos reais de SO e CLIs locais executam via Local Agent Bridge no Desktop Windows 11."
         },
         {
           "id": "tl-2",
-          "timestamp": "2026-12-04T08:25:48.954Z",
+          "timestamp": "2026-12-04T09:01:54.464Z",
           "stream": "stdout",
           "text": "$ git status --short  (preview demonstrativo)\n M src/cache/ScopedWorkspaceCache.ts\n M src/services/tenantGuard.ts"
         }
@@ -1295,7 +1295,7 @@
       "lines": [
         {
           "id": "tl-b1",
-          "timestamp": "2026-12-04T08:25:48.954Z",
+          "timestamp": "2026-12-04T09:01:54.464Z",
           "stream": "system",
           "text": "[Cypreste AI Nexus] Sessão de terminal isolada para BTV+ (pré-visualização web)."
         }
@@ -1306,7 +1306,7 @@
     {
       "id": "audit-1",
       "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:10:48.954Z",
+      "timestamp": "2026-12-04T08:46:54.464Z",
       "actor": "Orquestrador Central",
       "action": "workspace.initialized",
       "severity": "info",
@@ -1315,7 +1315,7 @@
     {
       "id": "audit-2",
       "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:13:48.954Z",
+      "timestamp": "2026-12-04T08:49:54.464Z",
       "actor": "Security Guard",
       "action": "approval.gate_triggered",
       "severity": "warning",

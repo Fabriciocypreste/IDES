@@ -7,13 +7,15 @@ import type {
   MemoryEntry,
   NavSection,
   OrchestratorSettings,
+  PersistenceHealth,
   ProjectWorkspace,
   SendMessagePayload,
   ThemeMode,
   WorkspaceSnapshot,
   WsEvent,
 } from '../types/nexus';
-import { apiClient } from '../services/apiClient';
+import { apiClient, type SendMessageResponse } from '../services/apiClient';
+import { bootstrapAuthSession, getApiUrl, getAuthHeaders, getAuthToken, getWsUrl } from '../services/authSession';
 
 interface NexusContextValue {
   state: WorkspaceSnapshot | null;
@@ -33,7 +35,8 @@ interface NexusContextValue {
   setLanguage: (lang: Language) => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
   refreshState: () => Promise<void>;
-  sendMessage: (payload: SendMessagePayload) => Promise<void>;
+  retryPersistence: () => Promise<PersistenceHealth>;
+  sendMessage: (payload: SendMessagePayload) => Promise<SendMessageResponse>;
   cancelConversation: (conversationId: string) => Promise<void>;
   createConversation: (payload: Partial<ConversationRoom>) => Promise<ConversationRoom>;
   updateConversation: (id: string, payload: Partial<ConversationRoom>) => Promise<void>;
@@ -79,7 +82,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
+    toastTimer.current = setTimeout(() => setToast(null), 4000);
   }, []);
 
   const syncHtmlTheme = useCallback((theme: ThemeMode, lang: Language) => {
@@ -92,101 +95,121 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
     root.lang = lang;
   }, []);
 
-  const applyWsEvent = useCallback((event: WsEvent) => {
-    if (event.type === 'ws:error') {
-      showToast(event.payload.message);
-      return;
-    }
-    setState((prev) => {
-      if (event.type === 'state:init') {
-        return event.payload;
+  const applyWsEvent = useCallback(
+    (event: WsEvent) => {
+      if (event.type === 'auth:ok') {
+        setWsConnected(true);
+        return;
       }
-      if (!prev) return prev;
+      if (event.type === 'ws:error') {
+        showToast(event.payload.message);
+        return;
+      }
+      if (event.type === 'persistence:status') {
+        setState((prev) => (prev ? { ...prev, persistenceHealth: event.payload } : prev));
+        if (event.payload.status === 'degraded') {
+          showToast(
+            `Falha de persistência: ${event.payload.lastError ?? 'verifique permissões de gravação.'}`
+          );
+        } else if (event.payload.status === 'healthy' && event.payload.consecutiveFailures === 0) {
+          showToast('Persistência sincronizada com sucesso.');
+        }
+        return;
+      }
 
-      switch (event.type) {
-        case 'state:sync':
-          return { ...prev, ...event.payload };
-        case 'message:created': {
-          const exists = prev.messages.some((m) => m.messageId === event.payload.messageId);
-          if (exists) return prev;
-          return { ...prev, messages: [...prev.messages, event.payload] };
+      setState((prev) => {
+        if (event.type === 'state:init') {
+          return event.payload;
         }
-        case 'message:stream': {
-          return {
-            ...prev,
-            messages: prev.messages.map((m) =>
-              m.messageId === event.payload.messageId
-                ? { ...m, content: event.payload.content, status: 'streaming' }
-                : m
-            ),
-          };
-        }
-        case 'message:updated': {
-          const exists = prev.messages.some((m) => m.messageId === event.payload.messageId);
-          return {
-            ...prev,
-            messages: exists
-              ? prev.messages.map((m) => (m.messageId === event.payload.messageId ? event.payload : m))
-              : [...prev.messages, event.payload],
-          };
-        }
-        case 'agent:status':
-          return {
-            ...prev,
-            agents: prev.agents.map((a) =>
-              a.id === event.payload.agentId
-                ? { ...a, status: event.payload.status, lastLatencyMs: event.payload.lastLatencyMs ?? a.lastLatencyMs }
-                : a
-            ),
-          };
-        case 'conversation:updated': {
-          const exists = prev.conversations.some((c) => c.id === event.payload.id);
-          return {
-            ...prev,
-            conversations: exists
-              ? prev.conversations.map((c) => (c.id === event.payload.id ? event.payload : c))
-              : [event.payload, ...prev.conversations],
-          };
-        }
-        case 'queue:updated': {
-          const byConv: Record<string, typeof event.payload> = {};
-          for (const item of event.payload) {
-            if (!byConv[item.conversationId]) byConv[item.conversationId] = [];
-            byConv[item.conversationId].push(item);
+        if (!prev) return prev;
+
+        switch (event.type) {
+          case 'state:sync':
+            return { ...prev, ...event.payload };
+          case 'message:created': {
+            const exists = prev.messages.some((m) => m.messageId === event.payload.messageId);
+            if (exists) return prev;
+            return { ...prev, messages: [...prev.messages, event.payload] };
           }
-          return { ...prev, queue: event.payload, queuesByConversation: byConv };
+          case 'message:stream': {
+            return {
+              ...prev,
+              messages: prev.messages.map((m) =>
+                m.messageId === event.payload.messageId
+                  ? { ...m, content: event.payload.content, status: 'streaming' }
+                  : m
+              ),
+            };
+          }
+          case 'message:updated': {
+            const exists = prev.messages.some((m) => m.messageId === event.payload.messageId);
+            return {
+              ...prev,
+              messages: exists
+                ? prev.messages.map((m) => (m.messageId === event.payload.messageId ? event.payload : m))
+                : [...prev.messages, event.payload],
+            };
+          }
+          case 'agent:status':
+            return {
+              ...prev,
+              agents: prev.agents.map((a) =>
+                a.id === event.payload.agentId
+                  ? { ...a, status: event.payload.status, lastLatencyMs: event.payload.lastLatencyMs ?? a.lastLatencyMs }
+                  : a
+              ),
+            };
+          case 'conversation:updated': {
+            const exists = prev.conversations.some((c) => c.id === event.payload.id);
+            return {
+              ...prev,
+              conversations: exists
+                ? prev.conversations.map((c) => (c.id === event.payload.id ? event.payload : c))
+                : [event.payload, ...prev.conversations],
+            };
+          }
+          case 'queue:updated': {
+            const byConv: Record<string, typeof event.payload> = {};
+            for (const item of event.payload) {
+              if (!byConv[item.conversationId]) byConv[item.conversationId] = [];
+              byConv[item.conversationId].push(item);
+            }
+            return { ...prev, queue: event.payload, queuesByConversation: byConv };
+          }
+          case 'approval:updated': {
+            const exists = prev.approvals.some((a) => a.id === event.payload.id);
+            return {
+              ...prev,
+              approvals: exists
+                ? prev.approvals.map((a) => (a.id === event.payload.id ? event.payload : a))
+                : [event.payload, ...prev.approvals],
+            };
+          }
+          case 'task:updated': {
+            const exists = prev.tasks.some((t) => t.id === event.payload.id);
+            return {
+              ...prev,
+              tasks: exists
+                ? prev.tasks.map((t) => (t.id === event.payload.id ? event.payload : t))
+                : [event.payload, ...prev.tasks],
+            };
+          }
+          case 'audit:created': {
+            const exists = prev.auditLogs.some((l) => l.id === event.payload.id);
+            if (exists) return prev;
+            return { ...prev, auditLogs: [event.payload, ...prev.auditLogs].slice(0, 250) };
+          }
+          default:
+            return prev;
         }
-        case 'approval:updated': {
-          const exists = prev.approvals.some((a) => a.id === event.payload.id);
-          return {
-            ...prev,
-            approvals: exists
-              ? prev.approvals.map((a) => (a.id === event.payload.id ? event.payload : a))
-              : [event.payload, ...prev.approvals],
-          };
-        }
-        case 'task:updated': {
-          const exists = prev.tasks.some((t) => t.id === event.payload.id);
-          return {
-            ...prev,
-            tasks: exists
-              ? prev.tasks.map((t) => (t.id === event.payload.id ? event.payload : t))
-              : [event.payload, ...prev.tasks],
-          };
-        }
-        case 'audit:created': {
-          const exists = prev.auditLogs.some((l) => l.id === event.payload.id);
-          if (exists) return prev;
-          return { ...prev, auditLogs: [event.payload, ...prev.auditLogs].slice(0, 250) };
-        }
-        default:
-          return prev;
-      }
-    });
-  }, [showToast]);
+      });
+    },
+    [showToast]
+  );
 
   const refreshState = useCallback(async () => {
     try {
+      await bootstrapAuthSession();
       const snap = await apiClient.getState();
       setState(snap);
       syncHtmlTheme(snap.settings.theme, snap.settings.language);
@@ -208,41 +231,79 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state?.settings, syncHtmlTheme]);
 
-  // WebSocket + SSE dual real-time subscription (works reliably behind Cloud Run / iframe proxies)
+  // Authenticated WebSocket (in-band auth:hello) + Authenticated SSE (header Bearer via fetch stream)
+  // Zero credentials are ever placed in URLs, cookies, or localStorage.
   useEffect(() => {
     let closed = false;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let sse: EventSource | null = null;
+    let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let sseReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let sseAbortController: AbortController | null = null;
 
-    const connectSse = () => {
-      if (closed || typeof EventSource === 'undefined') return;
+    const connectAuthenticatedSse = async () => {
+      if (closed) return;
+      sseAbortController = new AbortController();
       try {
-        sse = new EventSource('/api/events');
-        sse.onopen = () => {
-          setWsConnected(true);
-        };
-        sse.onmessage = (evt) => {
-          try {
-            const parsed = JSON.parse(evt.data) as WsEvent;
-            applyWsEvent(parsed);
-          } catch {
-            // Ignore malformed SSE frames
+        const res = await fetch(getApiUrl('/api/events'), {
+          headers: {
+            Accept: 'text/event-stream',
+            ...getAuthHeaders(),
+          },
+          signal: sseAbortController.signal,
+        });
+        if (!res.ok || !res.body) {
+          throw new Error(`SSE stream status ${res.status}`);
+        }
+        setWsConnected(true);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (!closed) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() ?? '';
+          for (const frame of frames) {
+            const dataLine = frame
+              .split('\n')
+              .filter((line) => line.startsWith('data:'))
+              .map((line) => line.slice(5).trim())
+              .join('\n');
+            if (!dataLine) continue;
+            try {
+              const parsed = JSON.parse(dataLine) as WsEvent;
+              applyWsEvent(parsed);
+            } catch {
+              // Ignore malformed SSE event payload
+            }
           }
-        };
+        }
       } catch {
-        // Fallback continues via WS/polling
+        // Reconnect with controlled backoff if not intentionally closed
+      } finally {
+        if (!closed) {
+          sseReconnectTimer = setTimeout(() => {
+            void connectAuthenticatedSse();
+          }, 3000);
+        }
       }
     };
 
     const connectWs = () => {
       if (closed) return;
       try {
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+        const socket = new WebSocket(getWsUrl());
         wsRef.current = socket;
 
         socket.onopen = () => {
-          setWsConnected(true);
+          const token = getAuthToken();
+          if (token) {
+            // In-band handshake: token never touches URL query string
+            socket.send(JSON.stringify({ type: 'auth:hello', token }));
+          } else {
+            setWsConnected(true);
+          }
         };
 
         socket.onmessage = (evt) => {
@@ -256,7 +317,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
 
         socket.onclose = () => {
           if (!closed) {
-            reconnectTimer = setTimeout(connectWs, 3000);
+            wsReconnectTimer = setTimeout(connectWs, 3000);
           }
         };
 
@@ -264,17 +325,21 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
           socket.close();
         };
       } catch {
-        // SSE handles live streaming if WebSocket is unavailable
+        // Authenticated SSE continues providing real-time streaming
       }
     };
 
-    connectSse();
-    connectWs();
+    void bootstrapAuthSession().then(() => {
+      if (closed) return;
+      void connectAuthenticatedSse();
+      connectWs();
+    });
 
     return () => {
       closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      sse?.close();
+      if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
+      if (sseReconnectTimer) clearTimeout(sseReconnectTimer);
+      sseAbortController?.abort();
       wsRef.current?.close();
     };
   }, [applyWsEvent]);
@@ -355,12 +420,32 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => (prev ? { ...prev, settings: { ...prev.settings, theme: nextTheme } } : prev));
     },
     refreshState,
+    retryPersistence: async () => {
+      const health = await apiClient.retryPersistence();
+      setState((prev) => (prev ? { ...prev, persistenceHealth: health } : prev));
+      showToast(
+        health.status === 'healthy'
+          ? language === 'pt-BR'
+            ? 'Persistência recuperada com sucesso.'
+            : 'Persistence recovered successfully.'
+          : language === 'pt-BR'
+            ? `Persistência ainda com falha: ${health.lastError ?? 'erro de E/S'}`
+            : `Persistence still failing: ${health.lastError ?? 'I/O error'}`
+      );
+      return health;
+    },
     sendMessage: async (payload) => {
       const res = await apiClient.sendMessage(payload);
       if (res?.userMessage) {
         applyWsEvent({ type: 'message:created', payload: res.userMessage });
       }
-      if (res?.plannedCount > 0) {
+      if (res?.disposition === 'queued') {
+        showToast(
+          language === 'pt-BR'
+            ? `Mensagem enfileirada (#${res.queuePosition ?? 1}). A execução atual continuará normalmente.`
+            : `Message queued (#${res.queuePosition ?? 1}). Current execution continues uninterrupted.`
+        );
+      } else if (res?.plannedCount > 0) {
         setState((prev) =>
           prev
             ? {
@@ -372,6 +457,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
             : prev
         );
       }
+      return res;
     },
     cancelConversation: async (conversationId) => {
       await apiClient.cancelConversation(conversationId);

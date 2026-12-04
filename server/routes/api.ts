@@ -13,7 +13,7 @@ import type {
   WsEvent,
 } from '../../src/types/nexus';
 import { adapterRegistry } from '../adapters/registry';
-import { CentralOrchestrator } from '../orchestration/engine';
+import { CentralOrchestrator, ConversationBusyError } from '../orchestration/engine';
 import { nexusStore } from '../persistence/store';
 import { sanitizeText, validateCommandInput } from '../security/guard';
 import {
@@ -72,6 +72,17 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
       providers: adapterRegistry.listProviders(),
       activeAdapterInstances: adapterRegistry.getActiveInstanceCount(),
     });
+  });
+
+  // Persistence health & manual recovery retry
+  router.get('/persistence/health', (_req, res) => {
+    res.json(nexusStore.getPersistenceHealth());
+  });
+
+  router.post('/persistence/retry', async (_req, res) => {
+    const health = await nexusStore.retryPersistence();
+    broadcast({ type: 'persistence:status', payload: health });
+    res.status(health.status === 'healthy' ? 200 : 503).json(health);
   });
 
   // Reset demo data
@@ -481,9 +492,18 @@ export function createApiRouter(orchestrator: CentralOrchestrator, broadcast: (e
         content: check.data.content,
         attachments: check.data.attachments as any[],
         targetAgentIds: check.data.targetAgentIds,
+        conflictStrategy: check.data.conflictStrategy,
       });
-      res.status(201).json(result);
+      res.status(result.disposition === 'queued' ? 202 : 201).json(result);
     } catch (err) {
+      if (err instanceof ConversationBusyError) {
+        res.status(409).json({
+          error: err.message,
+          code: err.code,
+          isPausedForApproval: err.isPausedForApproval,
+        });
+        return;
+      }
       res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao enviar mensagem.' });
     }
   });

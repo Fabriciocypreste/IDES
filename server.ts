@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -7,7 +8,13 @@ import type { WsEvent } from './src/types/nexus';
 import { CentralOrchestrator } from './server/orchestration/engine';
 import { nexusStore } from './server/persistence/store';
 import { createApiRouter } from './server/routes/api';
-import { createLocalAuthMiddleware, isAuthorizedRequest } from './server/security/auth';
+import {
+  createLocalAuthMiddleware,
+  extractRequestToken,
+  hasUrlTokenParameter,
+  isOriginAuthorized,
+  verifyTokenValue,
+} from './server/security/auth';
 import { resolveLocalSecurityConfig } from './server/security/localConfig';
 import { validateWsClientFrame } from './server/security/schemas';
 
@@ -21,12 +28,13 @@ async function bootstrap() {
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
+  const authenticatedWsClients = new Set<WebSocket>();
   const sseClients = new Set<express.Response>();
 
   const broadcast = (event: WsEvent) => {
     const serialized = JSON.stringify(event);
 
-    for (const client of wss.clients) {
+    for (const client of authenticatedWsClients) {
       if (client.readyState === WebSocket.OPEN) {
         client.send(serialized);
       }
@@ -42,26 +50,100 @@ async function bootstrap() {
     }
   };
 
+  // Broadcast persistence health transitions (error, retry, recovery) so failures are never silent
+  nexusStore.onPersistenceEvent((evt) => {
+    if (evt.type === 'persistence:saved') return;
+    broadcast({ type: 'persistence:status', payload: evt.health });
+    if (evt.type === 'persistence:error' || evt.type === 'persistence:retrying' || evt.type === 'persistence:recovered') {
+      console.warn(`[Persistence] ${evt.type}: ${evt.message}`);
+      broadcast({
+        type: 'audit:created',
+        payload: {
+          id: `audit-${crypto.randomUUID().slice(0, 8)}`,
+          projectId: null,
+          timestamp: new Date().toISOString(),
+          actor: 'Persistence Store',
+          action: evt.type,
+          severity: evt.type === 'persistence:recovered' ? 'info' : evt.type === 'persistence:retrying' ? 'warning' : 'error',
+          details: evt.message,
+        },
+      });
+    }
+  });
+
   const orchestrator = new CentralOrchestrator(broadcast);
 
   wss.on('connection', (socket, req) => {
-    const auth = isAuthorizedRequest(req, securityConfig);
-    if (!auth.authorized) {
+    // Reject credentials placed in URL query strings immediately
+    if (hasUrlTokenParameter(req.url)) {
       socket.send(
         JSON.stringify({
           type: 'ws:error',
-          payload: { message: auth.reason ?? 'Não autorizado.' },
+          payload: { message: 'Credenciais em parâmetros de URL são proibidas. Use auth:hello ou cabeçalho Authorization.' },
         } satisfies WsEvent)
       );
-      socket.close(4401, 'Unauthorized');
+      socket.close(4401, 'URL credentials prohibited');
       return;
     }
 
-    const initEvent: WsEvent = {
-      type: 'state:init',
-      payload: nexusStore.getSnapshot(),
+    // Validate Origin header on handshake
+    const originCheck = isOriginAuthorized(req, securityConfig);
+    if (!originCheck.authorized) {
+      socket.send(
+        JSON.stringify({
+          type: 'ws:error',
+          payload: { message: originCheck.reason ?? 'Origem não autorizada.' },
+        } satisfies WsEvent)
+      );
+      socket.close(4403, 'Origin forbidden');
+      return;
+    }
+
+    const headerToken = extractRequestToken(req);
+    const requiresToken = Boolean(securityConfig.localAuthToken);
+    let isAuthenticated = !requiresToken || verifyTokenValue(headerToken, securityConfig).authorized;
+    let authTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const completeAuth = () => {
+      isAuthenticated = true;
+      if (authTimer) {
+        clearTimeout(authTimer);
+        authTimer = null;
+      }
+      authenticatedWsClients.add(socket);
+      socket.send(JSON.stringify({ type: 'auth:ok', payload: { authenticated: true } } satisfies WsEvent));
+      socket.send(
+        JSON.stringify({
+          type: 'state:init',
+          payload: nexusStore.getSnapshot(),
+        } satisfies WsEvent)
+      );
     };
-    socket.send(JSON.stringify(initEvent));
+
+    if (isAuthenticated) {
+      completeAuth();
+    } else {
+      // Browser WebSockets cannot send custom Authorization headers: allow a 5s in-band auth:hello handshake
+      authTimer = setTimeout(() => {
+        if (!isAuthenticated && socket.readyState === WebSocket.OPEN) {
+          socket.send(
+            JSON.stringify({
+              type: 'ws:error',
+              payload: { message: 'Tempo limite de autenticação WebSocket expirado.' },
+            } satisfies WsEvent)
+          );
+          socket.close(4401, 'Auth timeout');
+        }
+      }, 5000);
+    }
+
+    socket.on('close', () => {
+      if (authTimer) {
+        clearTimeout(authTimer);
+        authTimer = null;
+      }
+      authenticatedWsClients.delete(socket);
+    });
 
     socket.on('message', async (raw) => {
       let parsed: unknown;
@@ -91,14 +173,48 @@ async function bootstrap() {
         return;
       }
 
+      const frame = validated.data;
+
+      // Enforce in-band authentication before allowing any operational frame
+      if (!isAuthenticated) {
+        if (frame.type !== 'auth:hello') {
+          socket.send(
+            JSON.stringify({
+              type: 'ws:error',
+              payload: { message: 'Autenticação necessária. Envie o frame auth:hello antes de operar.' },
+            } satisfies WsEvent)
+          );
+          socket.close(4401, 'Unauthorized');
+          return;
+        }
+        const tokenCheck = verifyTokenValue(frame.token, securityConfig);
+        if (!tokenCheck.authorized) {
+          socket.send(
+            JSON.stringify({
+              type: 'ws:error',
+              payload: { message: tokenCheck.reason ?? 'Token inválido.' },
+            } satisfies WsEvent)
+          );
+          socket.close(4401, 'Invalid token');
+          return;
+        }
+        completeAuth();
+        return;
+      }
+
+      if (frame.type === 'auth:hello') {
+        socket.send(JSON.stringify({ type: 'auth:ok', payload: { authenticated: true } } satisfies WsEvent));
+        return;
+      }
+
       try {
-        const frame = validated.data;
         if (frame.type === 'chat:send') {
           await orchestrator.handleUserMessage({
             conversationId: frame.payload.conversationId,
             content: frame.payload.content,
             attachments: frame.payload.attachments as any[],
             targetAgentIds: frame.payload.targetAgentIds,
+            conflictStrategy: frame.payload.conflictStrategy,
           });
         } else if (frame.type === 'chat:cancel') {
           orchestrator.cancelConversation(frame.conversationId, 'user');
@@ -135,17 +251,18 @@ async function bootstrap() {
       localAuthRequired: Boolean(securityConfig.localAuthToken),
       bindHost: securityConfig.host,
       environment: nexusStore.getSnapshot().environment,
+      persistence: nexusStore.getPersistenceHealth(),
       transports: {
-        websocket: wss.clients.size,
+        websocket: authenticatedWsClients.size,
         sse: sseClients.size,
       },
     });
   });
 
-  // Apply local service authentication guard to all /api endpoints (enforced in desktop mode or when token is configured)
+  // Apply local service authentication guard to all /api endpoints (header-only Bearer/x-nexus-token)
   app.use('/api', createLocalAuthMiddleware(securityConfig));
 
-  // Resilient Server-Sent Events stream (ensures real-time streaming even behind HTTPS proxies where WS upgrades drop)
+  // Authenticated Server-Sent Events stream (clients connect via fetch stream with Authorization header)
   app.get('/api/events', (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -199,6 +316,7 @@ async function bootstrap() {
   // Flush pending atomic persistence writes cleanly on shutdown
   const shutdown = async () => {
     await nexusStore.flush();
+    nexusStore.dispose();
     server.close(() => process.exit(0));
   };
   process.once('SIGINT', () => {

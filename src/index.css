@@ -2,33 +2,43 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --nexus-bg-primary: #F5F7FA;
+  --nexus-bg-primary: #F4F7FB;
   --nexus-bg-secondary: #FFFFFF;
-  --nexus-surface: #EDF2F7;
-  --nexus-surface-elevated: rgba(255, 255, 255, 0.82);
-  --nexus-border: #D4DEE9;
-  --nexus-accent: #316EB0;
-  --nexus-accent-soft: #528DCC;
-  --nexus-text-primary: #0F1724;
-  --nexus-text-secondary: #516278;
-  --nexus-success: #2A8C72;
-  --nexus-error: #C24B57;
-  --nexus-warning: #B58534;
+  --nexus-surface: #EDF2F8;
+  --nexus-surface-elevated: rgba(255, 255, 255, 0.88);
+  --nexus-border: #D9E2EE;
+  --nexus-border-strong: #C2D1E3;
+  --nexus-accent: #2D6CB2;
+  --nexus-accent-soft: #4F8DD0;
+  --nexus-accent-tint: rgba(45, 108, 178, 0.09);
+  --nexus-text-primary: #0D1624;
+  --nexus-text-secondary: #53657C;
+  --nexus-success: #23866C;
+  --nexus-error: #C24653;
+  --nexus-warning: #B3812A;
+  --nexus-card-shadow: 0 1px 2px rgba(15, 23, 36, 0.04), 0 4px 12px rgba(15, 23, 36, 0.03);
+  --nexus-card-shadow-hover: 0 2px 6px rgba(15, 23, 36, 0.06), 0 10px 24px rgba(15, 23, 36, 0.06);
+  --nexus-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .dark {
-  --nexus-bg-primary: #0B1018;
-  --nexus-bg-secondary: #111925;
-  --nexus-surface: #172230;
-  --nexus-surface-elevated: rgba(23, 34, 48, 0.72);
-  --nexus-border: #293748;
+  --nexus-bg-primary: #0A0F17;
+  --nexus-bg-secondary: #101824;
+  --nexus-surface: #162131;
+  --nexus-surface-elevated: rgba(16, 24, 36, 0.84);
+  --nexus-border: #223044;
+  --nexus-border-strong: #324662;
   --nexus-accent: #528DCC;
-  --nexus-accent-soft: #83B8EF;
-  --nexus-text-primary: #E8EDF5;
-  --nexus-text-secondary: #92A2B6;
-  --nexus-success: #52B69A;
-  --nexus-error: #D46B75;
-  --nexus-warning: #D6AD68;
+  --nexus-accent-soft: #85BBF2;
+  --nexus-accent-tint: rgba(82, 141, 204, 0.14);
+  --nexus-text-primary: #ECF1F8;
+  --nexus-text-secondary: #8FA2B8;
+  --nexus-success: #4FB99C;
+  --nexus-error: #DC727C;
+  --nexus-warning: #DCBA74;
+  --nexus-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px rgba(0, 0, 0, 0.18);
+  --nexus-card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.25);
+  --nexus-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 
 @theme {
@@ -39,6 +49,7 @@
   --color-bg-secondary: var(--nexus-bg-secondary);
   --color-surface: var(--nexus-surface);
   --color-border-subtle: var(--nexus-border);
+  --color-border-strong: var(--nexus-border-strong);
   --color-accent: var(--nexus-accent);
   --color-accent-light: var(--nexus-accent-soft);
   --color-text-primary: var(--nexus-text-primary);
@@ -56,6 +67,8 @@
     font-family: var(--font-sans);
     background-color: var(--nexus-bg-primary);
     color: var(--nexus-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .dark body {
@@ -69,8 +82,35 @@
 
 .nexus-glass {
   background-color: var(--nexus-surface-elevated);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.nexus-card {
+  background-color: var(--nexus-bg-secondary);
+  border: 1px solid var(--nexus-border);
+  box-shadow: var(--nexus-card-inset), var(--nexus-card-shadow);
+}
+
+.nexus-card-interactive {
+  background-color: var(--nexus-bg-secondary);
+  border: 1px solid var(--nexus-border);
+  box-shadow: var(--nexus-card-inset), var(--nexus-card-shadow);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nexus-card-interactive:hover {
+  border-color: var(--nexus-border-strong);
+  box-shadow: var(--nexus-card-inset), var(--nexus-card-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.nexus-icon-box {
+  background-color: var(--nexus-accent-tint);
+  border: 1px solid color-mix(in srgb, var(--nexus-accent) 22%, transparent);
 }
 
 .tabular-nums {
@@ -88,7 +128,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--nexus-border) 85%, transparent);
+  background: color-mix(in srgb, var(--nexus-border-strong) 80%, transparent);
   border-radius: 3px;
 }
 

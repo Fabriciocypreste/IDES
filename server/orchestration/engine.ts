@@ -25,6 +25,7 @@ type BroadcastFn = (event: WsEvent) => void;
 
 export type OrchestratorEventName =
   | 'prompt:received'
+  | 'message:queued'
   | 'turn:enqueued'
   | 'turn:started'
   | 'turn:completed'
@@ -35,6 +36,43 @@ export type OrchestratorEventName =
   | 'conversation:cancelled'
   | 'conversation:error'
   | 'conversation:completed';
+
+export class ConversationBusyError extends Error {
+  readonly code = 'CONVERSATION_BUSY';
+  readonly statusCode = 409;
+  readonly conversationId: string;
+  readonly isPausedForApproval: boolean;
+
+  constructor(conversationId: string, isPausedForApproval: boolean) {
+    super(
+      isPausedForApproval
+        ? 'A conversa aguarda aprovação humana. Escolha enfileirar a nova mensagem ou interromper o fluxo atual.'
+        : 'A conversa já possui uma execução em andamento. Escolha enfileirar ou interromper a tarefa atual.'
+    );
+    this.name = 'ConversationBusyError';
+    this.conversationId = conversationId;
+    this.isPausedForApproval = isPausedForApproval;
+  }
+}
+
+export interface HandleUserMessageResult {
+  userMessage: ProtocolMessage;
+  plannedCount: number;
+  disposition: 'started' | 'queued' | 'interrupted_and_started' | 'no_participants';
+  queuePosition?: number;
+}
+
+interface ActiveRun {
+  runId: string;
+  controller: AbortController;
+  promise: Promise<void>;
+  cancelReason: 'user' | 'timeout' | 'replaced' | null;
+}
+
+interface QueuedUserMessage {
+  userMessage: ProtocolMessage;
+  targetAgentIds?: string[];
+}
 
 interface PausedExecutionCheckpoint {
   approvalId: string;
@@ -114,11 +152,11 @@ export class CentralOrchestrator {
   private readonly eventBus = new EventEmitter();
   private readonly semaphore = new ConcurrencySemaphore();
 
-  private activeControllers = new Map<string, AbortController>();
-  private activeRunPromises = new Map<string, Promise<void>>();
+  private activeRuns = new Map<string, ActiveRun>();
+  private pendingMessagesByConv = new Map<string, QueuedUserMessage[]>();
   private pausedCheckpoints = new Map<string, PausedExecutionCheckpoint>(); // keyed by approvalId
   private sessions = new Map<string, string>(); // key: `${conversationId}:${agentId}` -> sessionId
-  private cancelReasons = new Map<string, 'user' | 'timeout' | 'replaced'>();
+  private runSequence = 0;
 
   constructor(
     broadcast: BroadcastFn,
@@ -149,10 +187,25 @@ export class CentralOrchestrator {
     return this.pausedCheckpoints.size;
   }
 
+  getPendingMessageCount(conversationId: string): number {
+    return this.pendingMessagesByConv.get(conversationId)?.length ?? 0;
+  }
+
+  private syncConversationPendingCount(conversationId: string): void {
+    const conv = this.store.getConversation(conversationId);
+    if (!conv) return;
+    conv.pendingMessageCount = this.getPendingMessageCount(conversationId);
+    conv.updatedAt = new Date().toISOString();
+    this.store.upsertConversation(conv);
+    this.broadcast({ type: 'conversation:updated', payload: conv });
+  }
+
   async waitForConversationIdle(conversationId: string): Promise<void> {
-    const active = this.activeRunPromises.get(conversationId);
-    if (active) {
-      await active;
+    // Loop because a completed run may immediately launch the next queued user message
+    while (true) {
+      const active = this.activeRuns.get(conversationId);
+      if (!active) break;
+      await active.promise.catch(() => {});
     }
   }
 
@@ -192,15 +245,25 @@ export class CentralOrchestrator {
     this.broadcast({ type: 'queue:updated', payload: combinedQueue, conversationId });
   }
 
-  cancelConversation(conversationId: string, reason: 'user' | 'timeout' | 'replaced' = 'user'): boolean {
-    const controller = this.activeControllers.get(conversationId);
+  private hasActivePausedCheckpoint(conversationId: string): boolean {
+    for (const cp of this.pausedCheckpoints.values()) {
+      if (cp.conversationId === conversationId) return true;
+    }
+    return false;
+  }
+
+  cancelConversation(
+    conversationId: string,
+    reason: 'user' | 'timeout' | 'replaced' = 'user',
+    options?: { clearPendingMessages?: boolean }
+  ): boolean {
+    const activeRun = this.activeRuns.get(conversationId);
     const conv = this.store.getConversation(conversationId);
     let cancelledAnything = false;
 
-    if (controller) {
-      this.cancelReasons.set(conversationId, reason);
-      controller.abort();
-      this.activeControllers.delete(conversationId);
+    if (activeRun) {
+      activeRun.cancelReason = reason;
+      activeRun.controller.abort();
       cancelledAnything = true;
     }
 
@@ -212,9 +275,16 @@ export class CentralOrchestrator {
       }
     }
 
+    const shouldClearPending = options?.clearPendingMessages ?? reason !== 'replaced';
+    if (shouldClearPending && (this.pendingMessagesByConv.get(conversationId)?.length ?? 0) > 0) {
+      this.pendingMessagesByConv.delete(conversationId);
+      cancelledAnything = true;
+    }
+
     if (conv) {
       conv.isRunning = false;
       conv.pausedForApprovalId = null;
+      conv.pendingMessageCount = this.getPendingMessageCount(conversationId);
       conv.updatedAt = new Date().toISOString();
       this.store.upsertConversation(conv);
       this.broadcast({ type: 'conversation:updated', payload: conv });
@@ -247,7 +317,7 @@ export class CentralOrchestrator {
     return cancelledAnything;
   }
 
-  async handleUserMessage(payload: SendMessagePayload): Promise<{ userMessage: ProtocolMessage; plannedCount: number }> {
+  async handleUserMessage(payload: SendMessagePayload): Promise<HandleUserMessageResult> {
     const conv = this.store.getConversation(payload.conversationId);
     if (!conv) {
       throw new Error('Conversa não encontrada.');
@@ -262,9 +332,114 @@ export class CentralOrchestrator {
       throw new Error('A mensagem não pode estar vazia.');
     }
 
-    // Cancel any existing active or paused run in THIS conversation only (never affecting other rooms)
-    if (this.activeControllers.has(conv.id) || conv.pausedForApprovalId) {
-      this.cancelConversation(conv.id, 'replaced');
+    const strategy = payload.conflictStrategy ?? 'queue';
+    const existingRun = this.activeRuns.get(conv.id);
+    const isPaused = Boolean(conv.pausedForApprovalId) || this.hasActivePausedCheckpoint(conv.id);
+    const isBusy = Boolean(existingRun) || isPaused;
+
+    // Explicit conflict handling: NEVER silently cancel an in-flight or paused task.
+    if (isBusy) {
+      if (strategy === 'reject') {
+        throw new ConversationBusyError(conv.id, isPaused);
+      }
+
+      if (strategy === 'queue') {
+        const allAgents = this.store.getAgents();
+        const maxRounds = Math.min(conv.maxRounds, this.store.getSnapshot().settings.maxRounds);
+        const { turns, parsedMentions } = planCollaborationTurns({
+          mode: conv.mode,
+          participantIds: conv.participantIds,
+          allAgents,
+          leaderAgentId: conv.leaderAgentId,
+          content: cleanContent,
+          maxRounds,
+          explicitTargetIds: payload.targetAgentIds,
+        });
+
+        const queuedMessage: ProtocolMessage = {
+          messageId: `msg-${crypto.randomUUID().slice(0, 10)}`,
+          conversationId: conv.id,
+          taskId: null,
+          senderId: 'user',
+          senderName: 'Você',
+          senderRole: 'user',
+          recipientIds: turns.length > 0 ? Array.from(new Set(turns.map((t) => t.agentId))) : conv.participantIds,
+          parentMessageId: null,
+          messageType: 'user_message',
+          content: cleanContent,
+          attachments: payload.attachments ?? [],
+          timestamp: new Date().toISOString(),
+          status: 'queued',
+          metadata: {
+            modelUsed: 'human',
+            provider: 'User',
+            isSimulated: false,
+            mentions: parsedMentions.mentionedAgentIds,
+            collaborationMode: conv.mode,
+          },
+        };
+
+        this.store.addMessage(queuedMessage);
+        this.broadcast({ type: 'message:created', payload: queuedMessage });
+
+        const list = this.pendingMessagesByConv.get(conv.id) ?? [];
+        list.push({ userMessage: queuedMessage, targetAgentIds: payload.targetAgentIds });
+        this.pendingMessagesByConv.set(conv.id, list);
+        this.syncConversationPendingCount(conv.id);
+
+        this.emitAudit(
+          project.id,
+          'Orquestrador Central',
+          'orchestrator.message_queued',
+          'info',
+          `Nova mensagem enfileirada na posição #${list.length} sem interromper a execução atual em "${conv.title}".`
+        );
+        this.emitLifecycle('message:queued', {
+          conversationId: conv.id,
+          messageId: queuedMessage.messageId,
+          queuePosition: list.length,
+        });
+
+        return {
+          userMessage: queuedMessage,
+          plannedCount: turns.length,
+          disposition: 'queued',
+          queuePosition: list.length,
+        };
+      }
+
+      // strategy === 'interrupt': explicitly cancel and wait for clean teardown before launching new run
+      this.cancelConversation(conv.id, 'replaced', { clearPendingMessages: false });
+      if (existingRun) {
+        await existingRun.promise.catch(() => {});
+      }
+    }
+
+    return this.startUserMessageRun(conv.id, {
+      content: cleanContent,
+      attachments: payload.attachments ?? [],
+      targetAgentIds: payload.targetAgentIds,
+      wasInterrupted: isBusy && strategy === 'interrupt',
+    });
+  }
+
+  private startUserMessageRun(
+    conversationId: string,
+    opts: {
+      existingMessage?: ProtocolMessage;
+      content: string;
+      attachments: SendMessagePayload['attachments'];
+      targetAgentIds?: string[];
+      wasInterrupted: boolean;
+    }
+  ): HandleUserMessageResult {
+    const conv = this.store.getConversation(conversationId);
+    if (!conv) {
+      throw new Error('Conversa não encontrada.');
+    }
+    const project = this.store.getProject(conv.projectId);
+    if (!project) {
+      throw new Error('Projeto da conversa não encontrado.');
     }
 
     const allAgents = this.store.getAgents();
@@ -274,36 +449,46 @@ export class CentralOrchestrator {
       participantIds: conv.participantIds,
       allAgents,
       leaderAgentId: conv.leaderAgentId,
-      content: cleanContent,
+      content: opts.content,
       maxRounds,
-      explicitTargetIds: payload.targetAgentIds,
+      explicitTargetIds: opts.targetAgentIds,
     });
 
-    const userMessage: ProtocolMessage = {
-      messageId: `msg-${crypto.randomUUID().slice(0, 10)}`,
-      conversationId: conv.id,
-      taskId: null,
-      senderId: 'user',
-      senderName: 'Você',
-      senderRole: 'user',
-      recipientIds: turns.length > 0 ? Array.from(new Set(turns.map((t) => t.agentId))) : conv.participantIds,
-      parentMessageId: null,
-      messageType: 'user_message',
-      content: cleanContent,
-      attachments: payload.attachments ?? [],
-      timestamp: new Date().toISOString(),
-      status: 'completed',
-      metadata: {
-        modelUsed: 'human',
-        provider: 'User',
-        isSimulated: false,
-        mentions: parsedMentions.mentionedAgentIds,
-        collaborationMode: conv.mode,
-      },
-    };
+    let userMessage: ProtocolMessage;
+    if (opts.existingMessage) {
+      const updated = this.store.updateMessage(opts.existingMessage.messageId, {
+        status: 'completed',
+        recipientIds: turns.length > 0 ? Array.from(new Set(turns.map((t) => t.agentId))) : conv.participantIds,
+      });
+      userMessage = updated ?? { ...opts.existingMessage, status: 'completed' };
+      this.broadcast({ type: 'message:updated', payload: userMessage });
+    } else {
+      userMessage = {
+        messageId: `msg-${crypto.randomUUID().slice(0, 10)}`,
+        conversationId: conv.id,
+        taskId: null,
+        senderId: 'user',
+        senderName: 'Você',
+        senderRole: 'user',
+        recipientIds: turns.length > 0 ? Array.from(new Set(turns.map((t) => t.agentId))) : conv.participantIds,
+        parentMessageId: null,
+        messageType: 'user_message',
+        content: opts.content,
+        attachments: opts.attachments ?? [],
+        timestamp: new Date().toISOString(),
+        status: 'completed',
+        metadata: {
+          modelUsed: 'human',
+          provider: 'User',
+          isSimulated: false,
+          mentions: parsedMentions.mentionedAgentIds,
+          collaborationMode: conv.mode,
+        },
+      };
+      this.store.addMessage(userMessage);
+      this.broadcast({ type: 'message:created', payload: userMessage });
+    }
 
-    this.store.addMessage(userMessage);
-    this.broadcast({ type: 'message:created', payload: userMessage });
     this.emitLifecycle('prompt:received', {
       conversationId: conv.id,
       projectId: project.id,
@@ -361,7 +546,7 @@ export class CentralOrchestrator {
       };
       this.store.addMessage(emptyNotice);
       this.broadcast({ type: 'message:created', payload: emptyNotice });
-      return { userMessage, plannedCount: 0 };
+      return { userMessage, plannedCount: 0, disposition: 'no_participants' };
     }
 
     this.launchExecution(conv.id, {
@@ -375,7 +560,37 @@ export class CentralOrchestrator {
       allowDynamicHandoffs: true,
     });
 
-    return { userMessage, plannedCount: turns.length };
+    return {
+      userMessage,
+      plannedCount: turns.length,
+      disposition: opts.wasInterrupted ? 'interrupted_and_started' : 'started',
+    };
+  }
+
+  private drainNextQueuedMessage(conversationId: string): void {
+    // Only drain when room is genuinely idle and not awaiting approval
+    if (this.activeRuns.has(conversationId) || this.hasActivePausedCheckpoint(conversationId)) {
+      return;
+    }
+    const queue = this.pendingMessagesByConv.get(conversationId);
+    if (!queue || queue.length === 0) return;
+
+    const next = queue.shift()!;
+    if (queue.length === 0) {
+      this.pendingMessagesByConv.delete(conversationId);
+    }
+    this.syncConversationPendingCount(conversationId);
+
+    const conv = this.store.getConversation(conversationId);
+    if (!conv) return;
+
+    this.startUserMessageRun(conversationId, {
+      existingMessage: next.userMessage,
+      content: next.userMessage.content,
+      attachments: next.userMessage.attachments,
+      targetAgentIds: next.targetAgentIds,
+      wasInterrupted: false,
+    });
   }
 
   private launchExecution(
@@ -391,17 +606,24 @@ export class CentralOrchestrator {
       allowDynamicHandoffs: boolean;
     }
   ): Promise<void> {
-    const runPromise = this.executeTurnQueue(conversationId, params).finally(() => {
-      if (this.activeRunPromises.get(conversationId) === runPromise) {
-        this.activeRunPromises.delete(conversationId);
-      }
-    });
-    this.activeRunPromises.set(conversationId, runPromise);
+    const runId = `run-${++this.runSequence}-${crypto.randomUUID().slice(0, 6)}`;
+    const controller = new AbortController();
+    const runEntry: ActiveRun = {
+      runId,
+      controller,
+      promise: Promise.resolve(),
+      cancelReason: null,
+    };
+
+    const runPromise = this.executeTurnQueue(conversationId, runEntry, params);
+    runEntry.promise = runPromise;
+    this.activeRuns.set(conversationId, runEntry);
     return runPromise;
   }
 
   private async executeTurnQueue(
     conversationId: string,
+    runEntry: ActiveRun,
     params: {
       userMessage: ProtocolMessage;
       turns: PlannedTurn[];
@@ -418,21 +640,20 @@ export class CentralOrchestrator {
     const project = this.store.getProject(conv.projectId);
     if (!project) return;
 
-    const controller = new AbortController();
-    this.activeControllers.set(conversationId, controller);
-    this.cancelReasons.delete(conversationId);
+    const { controller, runId } = runEntry;
 
     const settings = this.store.getSnapshot().settings;
     const timeoutMs = Math.max(1500, settings.timeoutMs);
     const timeoutTimer = setTimeout(() => {
       if (!controller.signal.aborted) {
-        this.cancelReasons.set(conversationId, 'timeout');
+        runEntry.cancelReason = 'timeout';
         controller.abort();
       }
     }, timeoutMs);
 
     conv.isRunning = true;
     conv.pausedForApprovalId = null;
+    conv.pendingMessageCount = this.getPendingMessageCount(conversationId);
     conv.updatedAt = new Date().toISOString();
     this.store.upsertConversation(conv);
     this.broadcast({ type: 'conversation:updated', payload: conv });
@@ -630,6 +851,10 @@ export class CentralOrchestrator {
             });
           }
 
+          if (controller.signal.aborted) {
+            throw new Error('ABORTED');
+          }
+
           const latencyMs = Date.now() - startedAt;
           const peerMentions = parseMentions(finalContent, conv.participantIds, allAgents);
 
@@ -698,10 +923,10 @@ export class CentralOrchestrator {
           if (approvalId) {
             let remainingTurns = turnsQueue.slice(i + 1);
             if (remainingTurns.length === 0) {
-              // Ensure approving ALWAYS executes a verifiable post-approval continuation step
-              const executorId = turn.dependsOnAgentId && this.store.getAgent(turn.dependsOnAgentId)
-                ? turn.dependsOnAgentId
-                : agent.id;
+              const executorId =
+                turn.dependsOnAgentId && this.store.getAgent(turn.dependsOnAgentId)
+                  ? turn.dependsOnAgentId
+                  : agent.id;
               remainingTurns = [
                 {
                   stepIndex: turnsQueue.length,
@@ -862,7 +1087,7 @@ export class CentralOrchestrator {
           this.updateConversationQueue(conversationId, [...queueItems]);
         } catch (err) {
           const isAbort = (err instanceof Error && err.message === 'ABORTED') || controller.signal.aborted;
-          const cancelReason = this.cancelReasons.get(conversationId) ?? 'user';
+          const cancelReason = runEntry.cancelReason ?? 'user';
           const errorDetail = err instanceof Error ? err.message : 'Erro desconhecido no adaptador.';
 
           const updated = this.store.updateMessage(messageId, {
@@ -911,22 +1136,30 @@ export class CentralOrchestrator {
       }
     } finally {
       clearTimeout(timeoutTimer);
-      if (this.activeControllers.get(conversationId) === controller) {
-        this.activeControllers.delete(conversationId);
-      }
-      const latestConv = this.store.getConversation(conversationId);
-      if (latestConv) {
-        latestConv.isRunning = false;
-        if (!pausedForApproval) {
-          latestConv.pausedForApprovalId = null;
+
+      // Generation-token guard: an older aborted run NEVER clobbers a newer run's state.
+      const isCurrentOwner = this.activeRuns.get(conversationId)?.runId === runId;
+      if (isCurrentOwner) {
+        this.activeRuns.delete(conversationId);
+
+        const latestConv = this.store.getConversation(conversationId);
+        if (latestConv) {
+          latestConv.isRunning = false;
+          if (!pausedForApproval) {
+            latestConv.pausedForApprovalId = null;
+          }
+          latestConv.pendingMessageCount = this.getPendingMessageCount(conversationId);
+          latestConv.updatedAt = new Date().toISOString();
+          this.store.upsertConversation(latestConv);
+          this.broadcast({ type: 'conversation:updated', payload: latestConv });
         }
-        latestConv.updatedAt = new Date().toISOString();
-        this.store.upsertConversation(latestConv);
-        this.broadcast({ type: 'conversation:updated', payload: latestConv });
-      }
-      this.broadcast({ type: 'state:sync', payload: { agents: this.store.getAgents() } });
-      if (!pausedForApproval && !controller.signal.aborted) {
-        this.emitLifecycle('conversation:completed', { conversationId });
+        this.broadcast({ type: 'state:sync', payload: { agents: this.store.getAgents() } });
+
+        if (!pausedForApproval && !controller.signal.aborted) {
+          this.emitLifecycle('conversation:completed', { conversationId });
+          // Automatically drain the next queued user message for this conversation
+          this.drainNextQueuedMessage(conversationId);
+        }
       }
     }
   }
@@ -935,6 +1168,8 @@ export class CentralOrchestrator {
     const snap = this.store.getSnapshot();
     const existing = snap.approvals.find((a) => a.id === approvalId);
     if (!existing) return null;
+
+    // Atomic idempotency guard: prevent double-approve or approve+reject race
     if (existing.status !== 'pending') {
       return existing;
     }
@@ -1007,16 +1242,26 @@ export class CentralOrchestrator {
         remainingCount: checkpoint.remainingTurns.length,
       });
 
-      void this.launchExecution(checkpoint.conversationId, {
-        userMessage: checkpoint.userMessage,
-        turns: checkpoint.remainingTurns,
-        priorCompletedQueue: checkpoint.completedQueueItems,
-        parentMessageId: resultMsg.messageId,
-        lastSenderId: 'orchestrator',
-        edgeCounts: checkpoint.edgeCounts,
-        maxRounds: checkpoint.maxRounds,
-        allowDynamicHandoffs: false,
-      });
+      const launchResumed = () => {
+        void this.launchExecution(checkpoint.conversationId, {
+          userMessage: checkpoint.userMessage,
+          turns: checkpoint.remainingTurns,
+          priorCompletedQueue: checkpoint.completedQueueItems,
+          parentMessageId: resultMsg.messageId,
+          lastSenderId: 'orchestrator',
+          edgeCounts: checkpoint.edgeCounts,
+          maxRounds: checkpoint.maxRounds,
+          allowDynamicHandoffs: false,
+        });
+      };
+
+      // Chain onto any unwinding previous run promise so resumed run never races its cleanup
+      const unwindingRun = this.activeRuns.get(checkpoint.conversationId);
+      if (unwindingRun) {
+        void unwindingRun.promise.finally(launchResumed);
+      } else {
+        launchResumed();
+      }
     } else if (decision === 'rejected') {
       const currentQueue = this.store.getConversationQueue(existing.conversationId);
       if (currentQueue.length > 0) {
@@ -1036,6 +1281,14 @@ export class CentralOrchestrator {
         conversationId: existing.conversationId,
         approvalId,
       });
+
+      // If user queued another message while paused, allow it to run now that the rejected run is closed
+      const unwindingRun = this.activeRuns.get(existing.conversationId);
+      if (unwindingRun) {
+        void unwindingRun.promise.finally(() => this.drainNextQueuedMessage(existing.conversationId));
+      } else {
+        this.drainNextQueuedMessage(existing.conversationId);
+      }
     }
 
     return existing;

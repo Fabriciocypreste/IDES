@@ -22,14 +22,14 @@
           "title": "Isolamento estrito por tenant e workspace",
           "content": "Toda consulta de cache ou banco deve incluir projectId/tenantId obrigatório. Nunca compartilhar estado entre projetos.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:35.173Z"
+          "updatedAt": "2026-12-04T08:25:48.954Z"
         },
         {
           "id": "rule-u2",
           "title": "Privilégio mínimo e aprovação em escrita",
           "content": "Apenas um agente pode deter lock de escrita por arquivo; revisores operam em somente leitura. Merge exige aprovação humana.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:35.173Z"
+          "updatedAt": "2026-12-04T08:25:48.954Z"
         }
       ],
       "documents": [
@@ -38,14 +38,14 @@
           "filename": "AGENTS.md",
           "kind": "AGENTS",
           "content": "# AGENTS.md — UniPlus\n\n- Codex: implementação em TypeScript estrito.\n- DeepSeek: auditoria de segurança e concorrência (read-only).\n- Copilot: testes unitários em node:test.\n- Nunca alterar regras permanentes sem aprovação explícita.",
-          "importedAt": "2026-12-04T08:25:35.173Z"
+          "importedAt": "2026-12-04T08:25:48.954Z"
         },
         {
           "id": "doc-u2",
           "filename": "README.md",
           "kind": "README",
           "content": "# UniPlus Core\n\nMonorepo modular em TypeScript com APIs REST, fila de eventos e camada de persistência desacoplada.",
-          "importedAt": "2026-12-04T08:25:35.173Z"
+          "importedAt": "2026-12-04T08:25:48.954Z"
         }
       ],
       "permissions": [
@@ -55,8 +55,8 @@
         "git",
         "run_commands"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "proj-btv",
@@ -77,7 +77,7 @@
           "title": "Orçamento de latência p99 <= 120ms",
           "content": "Qualquer alteração no pipeline de catálogo deve preservar tempo de resposta p99 abaixo de 120ms sem alocações redundantes.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:35.173Z"
+          "updatedAt": "2026-12-04T08:25:48.954Z"
         }
       ],
       "documents": [
@@ -86,7 +86,7 @@
           "filename": "README.md",
           "kind": "README",
           "content": "# BTV+ Streaming Engine\n\nServiço de orquestração de mídia, manifesto HLS e balanceamento de CDN.",
-          "importedAt": "2026-12-04T08:25:35.173Z"
+          "importedAt": "2026-12-04T08:25:48.954Z"
         }
       ],
       "permissions": [
@@ -95,8 +95,8 @@
         "write_files",
         "git"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "proj-playerflix",
@@ -117,7 +117,7 @@
           "title": "Zero regressão de acessibilidade e controles de teclado",
           "content": "Todos os controles de reprodução devem manter suporte completo a foco visível e atalhos de teclado.",
           "locked": true,
-          "updatedAt": "2026-12-04T08:25:35.173Z"
+          "updatedAt": "2026-12-04T08:25:48.954Z"
         }
       ],
       "documents": [
@@ -126,7 +126,7 @@
           "filename": "AGENTS.md",
           "kind": "AGENTS",
           "content": "# AGENTS.md — PlayerFlix\n\nPriorizar bundle enxuto, decoders resilientes e testes de estado determinísticos.",
-          "importedAt": "2026-12-04T08:25:35.173Z"
+          "importedAt": "2026-12-04T08:25:48.954Z"
         }
       ],
       "permissions": [
@@ -134,8 +134,8 @@
         "read_files",
         "git"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     }
   ],
   "agents": [
@@ -164,12 +164,12 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
-      "lastLatencyMs": 610,
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 588,
       "lastError": null,
       "usage": {
-        "requestsCount": 15,
-        "estimatedTokens": 18630,
+        "requestsCount": 16,
+        "estimatedTokens": 18822,
         "isDemoMetric": true
       },
       "capabilities": {
@@ -204,12 +204,12 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
-      "lastLatencyMs": 365,
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 712,
       "lastError": null,
       "usage": {
         "requestsCount": 13,
-        "estimatedTokens": 15679,
+        "estimatedTokens": 15758,
         "isDemoMetric": true
       },
       "capabilities": {
@@ -245,12 +245,12 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
-      "lastLatencyMs": 306,
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 723,
       "lastError": null,
       "usage": {
-        "requestsCount": 10,
-        "estimatedTokens": 11953,
+        "requestsCount": 11,
+        "estimatedTokens": 12294,
         "isDemoMetric": true
       },
       "capabilities": {
@@ -286,12 +286,12 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
-      "lastLatencyMs": 36,
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
+      "lastLatencyMs": 776,
       "lastError": null,
       "usage": {
-        "requestsCount": 8,
-        "estimatedTokens": 9600,
+        "requestsCount": 10,
+        "estimatedTokens": 10050,
         "isDemoMetric": true
       },
       "capabilities": {
@@ -328,7 +328,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
       "lastLatencyMs": 44,
       "lastError": null,
       "usage": {
@@ -368,7 +368,7 @@
       "enabled": true,
       "isSimulated": false,
       "adapterType": "cli",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
       "lastLatencyMs": null,
       "lastError": "Requer Local Agent Bridge (Desktop Windows 11) ou alternar para modo Simulação.",
       "usage": {
@@ -409,7 +409,7 @@
       "enabled": true,
       "isSimulated": false,
       "adapterType": "custom",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
       "lastLatencyMs": null,
       "lastError": "Extensão ponte da IDE desconectada neste ambiente web.",
       "usage": {
@@ -448,7 +448,7 @@
       "enabled": true,
       "isSimulated": true,
       "adapterType": "mock",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
       "lastLatencyMs": 38,
       "lastError": null,
       "usage": {
@@ -488,7 +488,7 @@
       "enabled": true,
       "isSimulated": false,
       "adapterType": "cli",
-      "lastCheckedAt": "2026-12-04T08:25:35.173Z",
+      "lastCheckedAt": "2026-12-04T08:25:48.954Z",
       "lastLatencyMs": null,
       "lastError": "Bridge local não detectada no ambiente web.",
       "usage": {
@@ -750,7 +750,7 @@
       "id": "conv-uniplus-arch",
       "projectId": "proj-uniplus",
       "title": "Revisão do Cache Isolado Multi-Tenant",
-      "mode": "autonomous",
+      "mode": "review",
       "participantIds": [
         "agent-codex",
         "agent-deepseek",
@@ -762,9 +762,10 @@
       "maxRounds": 4,
       "currentRound": 4,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:42.817Z",
-      "pausedForApprovalId": null
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T09:01:37.512Z",
+      "pausedForApprovalId": null,
+      "pendingMessageCount": 0
     },
     {
       "id": "conv-uniplus-debate",
@@ -781,8 +782,10 @@
       "maxRounds": 4,
       "currentRound": 1,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z",
+      "pausedForApprovalId": null,
+      "pendingMessageCount": 0
     },
     {
       "id": "conv-btv-perf",
@@ -799,8 +802,10 @@
       "maxRounds": 4,
       "currentRound": 1,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z",
+      "pausedForApprovalId": null,
+      "pendingMessageCount": 0
     },
     {
       "id": "conv-playerflix-meeting",
@@ -816,8 +821,10 @@
       "maxRounds": 3,
       "currentRound": 0,
       "isRunning": false,
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z",
+      "pausedForApprovalId": null,
+      "pendingMessageCount": 0
     }
   ],
   "messages": [
@@ -838,7 +845,7 @@
       "messageType": "user_message",
       "content": "@Codex implemente uma camada de cache com isolamento por projeto para o UniPlus. @DeepSeek revise concorrência e segurança.",
       "attachments": [],
-      "timestamp": "2026-12-04T08:11:35.173Z",
+      "timestamp": "2026-12-04T08:11:48.954Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "human",
@@ -874,7 +881,7 @@
           "content": "export class ScopedWorkspaceCache<T> { /* ... */ }"
         }
       ],
-      "timestamp": "2026-12-04T08:12:35.173Z",
+      "timestamp": "2026-12-04T08:12:48.954Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "codex-1",
@@ -913,7 +920,7 @@
       "messageType": "critique",
       "content": "### Auditoria Técnica & Revisão Crítica (Somente Leitura)\nAnalisei a implementação do **OpenAI Codex** e identifiquei dois ajustes importantes:\n\n| Item Auditado | Severidade | Recomendação |\n| :--- | :--- | :--- |\n| Separador `::` em chaves | Média | Validar/escapar `::` no `projectId` para impedir colisão entre workspaces |\n| Evicção FIFO vs LRU | Alta | Promover chave acessada no `get()` com `delete` + `set` para preservar itens quentes |\n| Limite de memória | Baixa | Adicionar `clearProject(projectId)` para descarte determinístico |\n\n@Copilot após o ajuste, crie casos de teste cobrindo isolamento entre `UniPlus` e `BTV+`.",
       "attachments": [],
-      "timestamp": "2026-12-04T08:13:35.173Z",
+      "timestamp": "2026-12-04T08:13:48.954Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "deepseek-reasoner",
@@ -951,7 +958,7 @@
       "messageType": "task_assignment",
       "content": "### Plano de Otimização HLS — BTV+\nContexto isolado do projeto **BTV+**. Vamos reduzir o parsing redundante do manifesto mantendo p99 <= 120ms.",
       "attachments": [],
-      "timestamp": "2026-12-04T07:45:35.173Z",
+      "timestamp": "2026-12-04T07:45:48.954Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "qwen3-coder",
@@ -964,7 +971,7 @@
       }
     },
     {
-      "messageId": "msg-c837a122-1",
+      "messageId": "msg-997b45e2-6",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
       "senderId": "user",
@@ -973,43 +980,55 @@
       "recipientIds": [
         "agent-codex",
         "agent-deepseek",
-        "agent-qwen"
+        "agent-qwen",
+        "agent-copilot"
       ],
       "parentMessageId": null,
       "messageType": "user_message",
-      "content": "Validar pausa e retomada apos aprovacao humana",
+      "content": "Analise o isolamento de filas e proponha melhorias tecnicas",
       "attachments": [],
-      "timestamp": "2026-12-04T08:25:40.366Z",
+      "timestamp": "2026-12-04T09:01:25.184Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "human",
         "provider": "User",
         "isSimulated": false,
         "mentions": [],
-        "collaborationMode": "autonomous"
+        "collaborationMode": "review"
       }
     },
     {
-      "messageId": "msg-5014818a-a",
+      "messageId": "msg-3c93f7ae-7",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
       "senderId": "agent-codex",
       "senderName": "OpenAI Codex",
       "senderRole": "agent",
       "recipientIds": [
-        "agent-deepseek"
+        "agent-deepseek",
+        "agent-qwen",
+        "agent-copilot"
       ],
-      "parentMessageId": "msg-c837a122-1",
-      "messageType": "task_assignment",
-      "content": "### Distribuição de Responsabilidades — Autonomous Mode\nCoordenando a entrega para *\"Validar pausa e retomada apos aprovacao humana\"* em **UniPlus**:\n\n- **@DeepSeek** (Auditoria, Segurança & Revisão Crítica): etapa 1 — entregar proposta técnica e evidências para *\"Validar pausa e retomada apos aprovacao humana\"*.\n- **@Qwen** (Engenharia de Desempenho & Otimização): etapa 2 — entregar proposta técnica e evidências para *\"Validar pausa e retomada apos aprovacao humana\"*.\n- **@Copilot** (Testes Automatizados & CI/CD): etapa 3 — entregar proposta técnica e evidências para *\"Validar pausa e retomada apos aprovacao humana\"*.\n\n**Controles de governança:** limite de rodadas ativo, permissões restritas ao perfil de cada agente e aprovação humana para escrita crítica.\n> Regra aplicada (UniPlus): *Isolamento estrito por tenant e workspace*",
-      "attachments": [],
-      "timestamp": "2026-12-04T08:25:40.371Z",
+      "parentMessageId": "msg-997b45e2-6",
+      "messageType": "review_request",
+      "content": "### Implementação Inicial (Implementer)\nEstruturei a solução para *\"Analise o isolamento de filas e proponha melhorias tecnicas\"* no contexto isolado de **UniPlus**:\n\n```typescript\nexport interface OrchestratorEvent {\n  id: string;\n  type: 'message:stream' | 'message:updated' | 'agent:status';\n  conversationId: string;\n  payload: Record<string, unknown>;\n}\n\nexport function formatSseFrame(event: OrchestratorEvent): string {\n  return `id: ${event.id}\\ndata: ${JSON.stringify(event)}\\n\\n`;\n}\n```\n\n@DeepSeek revise casos de borda, segurança de entrada e aderência às regras permanentes antes da consolidação.\n\n> Regra aplicada (UniPlus): *Isolamento estrito por tenant e workspace*",
+      "attachments": [
+        {
+          "id": "att-0d1d8394",
+          "name": "eventStreamRouter.ts",
+          "kind": "code",
+          "path": "server/routes/eventStreamRouter.ts",
+          "language": "typescript",
+          "content": "export interface OrchestratorEvent {\n  id: string;\n  type: 'message:stream' | 'message:updated' | 'agent:status';\n  conversationId: string;\n  payload: Record<string, unknown>;\n}\n\nexport function formatSseFrame(event: OrchestratorEvent): string {\n  return `id: ${event.id}\\ndata: ${JSON.stringify(event)}\\n\\n`;\n}"
+        }
+      ],
+      "timestamp": "2026-12-04T09:01:25.189Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "codex-1",
         "provider": "OpenAI",
         "roundNumber": 1,
-        "collaborationMode": "autonomous",
+        "collaborationMode": "review",
         "isSimulated": true,
         "references": [
           {
@@ -1025,36 +1044,35 @@
             "refId": "mem-1"
           }
         ],
-        "latencyMs": 610,
-        "tokensEstimated": 210,
+        "latencyMs": 419,
+        "tokensEstimated": 171,
         "mentions": [
-          "agent-deepseek",
-          "agent-qwen",
-          "agent-copilot"
+          "agent-deepseek"
         ]
       }
     },
     {
-      "messageId": "msg-7491e1d4-3",
+      "messageId": "msg-a823f7c9-7",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
       "senderId": "agent-deepseek",
       "senderName": "DeepSeek",
       "senderRole": "agent",
       "recipientIds": [
-        "agent-qwen"
+        "agent-codex",
+        "user"
       ],
-      "parentMessageId": "msg-5014818a-a",
-      "messageType": "task_result",
-      "content": "### Análise — DeepSeek (Auditoria, Segurança & Revisão Crítica)\nAnalisei *\"Validar pausa e retomada apos aprovacao humana\"* dentro do contexto isolado de **UniPlus**.\n\n```typescript\nexport class ScopedWorkspaceCache<T> {\n  private readonly store = new Map<string, { value: T; expiresAt: number }>();\n  constructor(private readonly maxEntries = 256, private readonly ttlMs = 60_000) {}\n\n  get(projectId: string, key: string): T | undefined {\n    const scoped = `${encodeURIComponent(projectId)}::${key}`;\n    const hit = this.store.get(scoped);\n    if (!hit || hit.expiresAt < Date.now()) {\n      this.store.delete(scoped);\n      return undefined;\n    }\n    this.store.delete(scoped);\n    this.store.set(scoped, hit);\n    return hit.value;\n  }\n}\n```\n\n- **Conformidade:** Regra aplicada (UniPlus): *Isolamento estrito por tenant e workspace*.\n- **Memória aplicada:** Memória consultada: `Protocolo interno neutro de fornecedor`\n\nPronto para detalhar o próximo passo ou converter em tarefa no Kanban.",
+      "parentMessageId": "msg-3c93f7ae-7",
+      "messageType": "critique",
+      "content": "### Revisão Crítica & Auditoria (Code Reviewer (Read-Only))\nAuditei a contribuição de **OpenAI Codex** sobre *\"Analise o isolamento de filas e proponha melhorias tecnicas\"* sob a ótica de **Auditoria, Segurança & Revisão Crítica**:\n\n1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **UniPlus**.\n2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.\n3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.\n\n| Critério | Estado | Recomendação |\n| :--- | :--- | :--- |\n| Isolamento de Workspace | Conforme | Preservar escopo por `projectId` |\n| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |\n| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |\n\n@Qwen consegue complementar com uma verificação de testes ou alternativa mais enxuta?",
       "attachments": [],
-      "timestamp": "2026-12-04T08:25:40.985Z",
+      "timestamp": "2026-12-04T09:01:25.611Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "deepseek-reasoner",
         "provider": "DeepSeek",
         "roundNumber": 2,
-        "collaborationMode": "autonomous",
+        "collaborationMode": "review",
         "isSimulated": true,
         "references": [
           {
@@ -1070,41 +1088,35 @@
             "refId": "mem-1"
           }
         ],
-        "latencyMs": 615,
-        "tokensEstimated": 250,
-        "mentions": []
+        "latencyMs": 717,
+        "tokensEstimated": 235,
+        "mentions": [
+          "agent-qwen"
+        ]
       }
     },
     {
-      "messageId": "msg-794ae779-b",
+      "messageId": "msg-ce1333f2-d",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
       "senderId": "agent-qwen",
       "senderName": "Qwen Code",
       "senderRole": "agent",
       "recipientIds": [
+        "agent-codex",
         "user"
       ],
-      "parentMessageId": "msg-7491e1d4-3",
-      "messageType": "approval_request",
-      "content": "### Solicitação de Aprovação Humana — Autonomous Mode\nA execução autônoma foi pausada antes de aplicar alterações em **UniPlus**.\n\n- **Demanda analisada:** \"Validar pausa e retomada apos aprovacao humana\"\n- **Arquivo alvo:** `src/services/ScopedWorkspaceCache.ts`\n- **Conformidade:** menor privilégio verificado; nenhuma permissão foi elevada entre agentes.\n\nUse os botões **Aprovar** ou **Rejeitar** no painel **Aprovações pendentes** para decidir.",
-      "attachments": [
-        {
-          "id": "att-ebc13967",
-          "name": "ScopedWorkspaceCache.ts.diff",
-          "kind": "diff",
-          "path": "src/services/ScopedWorkspaceCache.ts",
-          "language": "diff",
-          "content": "--- a/src/services/ScopedWorkspaceCache.ts\n+++ b/src/services/ScopedWorkspaceCache.ts\n@@ -1,4 +1,9 @@\n+// Patch preparado para: Validar pausa e retomada apos aprovacao humana\n+export const WORKSPACE_POLICY_ENFORCED = true;\n+export function requireHumanApproval(action: string): boolean {\n+  return ['write_files', 'git_merge', 'publish', 'run_commands'].includes(action);\n+}"
-        }
-      ],
-      "timestamp": "2026-12-04T08:25:41.601Z",
-      "status": "awaiting_approval",
+      "parentMessageId": "msg-a823f7c9-7",
+      "messageType": "critique",
+      "content": "### Revisão Crítica & Auditoria (Code Reviewer (Read-Only))\nAuditei a contribuição de **DeepSeek** sobre *\"Analise o isolamento de filas e proponha melhorias tecnicas\"* sob a ótica de **Engenharia de Desempenho & Otimização**:\n\n1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **UniPlus**.\n2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.\n3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.\n\n| Critério | Estado | Recomendação |\n| :--- | :--- | :--- |\n| Isolamento de Workspace | Conforme | Preservar escopo por `projectId` |\n| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |\n| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |\n\n> Memória consultada: `Protocolo interno neutro de fornecedor`",
+      "attachments": [],
+      "timestamp": "2026-12-04T09:01:26.331Z",
+      "status": "completed",
       "metadata": {
         "modelUsed": "qwen3-coder",
         "provider": "Alibaba Cloud",
         "roundNumber": 3,
-        "collaborationMode": "autonomous",
+        "collaborationMode": "review",
         "isSimulated": true,
         "references": [
           {
@@ -1120,58 +1132,156 @@
             "refId": "mem-1"
           }
         ],
-        "latencyMs": 306,
-        "tokensEstimated": 113,
-        "mentions": [],
-        "approvalId": "appr-cac33c5a"
+        "latencyMs": 676,
+        "tokensEstimated": 228,
+        "mentions": []
       }
     },
     {
-      "messageId": "msg-b3960392-5",
+      "messageId": "msg-0e4666a8-1",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
-      "senderId": "orchestrator",
-      "senderName": "Orquestrador Central",
-      "senderRole": "orchestrator",
+      "senderId": "agent-copilot",
+      "senderName": "GitHub Copilot",
+      "senderRole": "agent",
       "recipientIds": [
-        "agent-qwen",
+        "agent-codex",
         "user"
       ],
-      "parentMessageId": "msg-794ae779-b",
-      "messageType": "approval_result",
-      "content": "**Aprovação concedida:** \"Aprovar execução autônoma — UniPlus\" autorizada pelo usuário. Retomando execução (1 etapa restante).",
+      "parentMessageId": "msg-ce1333f2-d",
+      "messageType": "critique",
+      "content": "### Revisão Crítica & Auditoria (Code Reviewer (Read-Only))\nAuditei a contribuição de **Qwen Code** sobre *\"Analise o isolamento de filas e proponha melhorias tecnicas\"* sob a ótica de **Testes Automatizados & CI/CD**:\n\n1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **UniPlus**.\n2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.\n3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.\n\n| Critério | Estado | Recomendação |\n| :--- | :--- | :--- |\n| Isolamento de Workspace | Conforme | Preservar escopo por `projectId` |\n| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |\n| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |\n\n> Memória consultada: `Protocolo interno neutro de fornecedor`",
       "attachments": [],
-      "timestamp": "2026-12-04T08:25:42.448Z",
+      "timestamp": "2026-12-04T09:01:27.008Z",
       "status": "completed",
       "metadata": {
-        "modelUsed": "approval-gate",
-        "provider": "Cypreste Nexus",
-        "isSimulated": false,
-        "approvalId": "appr-cac33c5a"
+        "modelUsed": "copilot-agent",
+        "provider": "GitHub",
+        "roundNumber": 4,
+        "collaborationMode": "review",
+        "isSimulated": true,
+        "references": [
+          {
+            "id": "ref-rule-u1",
+            "label": "Isolamento estrito por tenant e workspace",
+            "sourceType": "rule",
+            "refId": "rule-u1"
+          },
+          {
+            "id": "ref-mem-1",
+            "label": "Protocolo interno neutro de fornecedor",
+            "sourceType": "memory",
+            "refId": "mem-1"
+          }
+        ],
+        "latencyMs": 699,
+        "tokensEstimated": 226,
+        "mentions": []
       }
     },
     {
-      "messageId": "msg-7bdd7cbb-9",
+      "messageId": "msg-bd1f8a28-d",
+      "conversationId": "conv-uniplus-arch",
+      "taskId": null,
+      "senderId": "user",
+      "senderName": "Você",
+      "senderRole": "user",
+      "recipientIds": [
+        "agent-codex",
+        "agent-deepseek",
+        "agent-qwen",
+        "agent-copilot"
+      ],
+      "parentMessageId": null,
+      "messageType": "user_message",
+      "content": "Segunda solicitacao enquanto o primeiro turno roda",
+      "attachments": [],
+      "timestamp": "2026-12-04T09:01:34.693Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "human",
+        "provider": "User",
+        "isSimulated": false,
+        "mentions": [],
+        "collaborationMode": "review"
+      }
+    },
+    {
+      "messageId": "msg-c6b63a28-0",
+      "conversationId": "conv-uniplus-arch",
+      "taskId": null,
+      "senderId": "agent-codex",
+      "senderName": "OpenAI Codex",
+      "senderRole": "agent",
+      "recipientIds": [
+        "agent-deepseek",
+        "agent-qwen",
+        "agent-copilot"
+      ],
+      "parentMessageId": "msg-bd1f8a28-d",
+      "messageType": "review_request",
+      "content": "### Implementação Inicial (Implementer)\nEstruturei a solução para *\"Segunda solicitacao enquanto o primeiro turno roda\"* no contexto isolado de **UniPlus**:\n\n```typescript\nexport class ScopedWorkspaceCache<T> {\n  private readonly store = new Map<string, { value: T; expiresAt: number }>();\n  constructor(private readonly maxEntries = 256, private readonly ttlMs = 60_000) {}\n\n  get(projectId: string, key: string): T | undefined {\n    const scoped = `${encodeURIComponent(projectId)}::${key}`;\n    const hit = this.store.get(scoped);\n    if (!hit || hit.expiresAt < Date.now()) {\n      this.store.delete(scoped);\n      return undefined;\n    }\n    this.store.delete(scoped);\n    this.store.set(scoped, hit);\n    return hit.value;\n  }\n}\n```\n\n@DeepSeek revise casos de borda, segurança de entrada e aderência às regras permanentes antes da consolidação.\n\n> Regra aplicada (UniPlus): *Isolamento estrito por tenant e workspace*",
+      "attachments": [
+        {
+          "id": "att-433cdeea",
+          "name": "ScopedWorkspaceCache.ts",
+          "kind": "code",
+          "path": "src/services/ScopedWorkspaceCache.ts",
+          "language": "typescript",
+          "content": "export class ScopedWorkspaceCache<T> {\n  private readonly store = new Map<string, { value: T; expiresAt: number }>();\n  constructor(private readonly maxEntries = 256, private readonly ttlMs = 60_000) {}\n\n  get(projectId: string, key: string): T | undefined {\n    const scoped = `${encodeURIComponent(projectId)}::${key}`;\n    const hit = this.store.get(scoped);\n    if (!hit || hit.expiresAt < Date.now()) {\n      this.store.delete(scoped);\n      return undefined;\n    }\n    this.store.delete(scoped);\n    this.store.set(scoped, hit);\n    return hit.value;\n  }\n}"
+        }
+      ],
+      "timestamp": "2026-12-04T09:01:34.696Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "codex-1",
+        "provider": "OpenAI",
+        "roundNumber": 1,
+        "collaborationMode": "review",
+        "isSimulated": true,
+        "references": [
+          {
+            "id": "ref-rule-u1",
+            "label": "Isolamento estrito por tenant e workspace",
+            "sourceType": "rule",
+            "refId": "rule-u1"
+          },
+          {
+            "id": "ref-mem-1",
+            "label": "Protocolo interno neutro de fornecedor",
+            "sourceType": "memory",
+            "refId": "mem-1"
+          }
+        ],
+        "latencyMs": 588,
+        "tokensEstimated": 231,
+        "mentions": [
+          "agent-deepseek"
+        ]
+      }
+    },
+    {
+      "messageId": "msg-864297ec-e",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
       "senderId": "agent-deepseek",
       "senderName": "DeepSeek",
       "senderRole": "agent",
       "recipientIds": [
-        "user",
-        "agent-codex"
+        "agent-codex",
+        "user"
       ],
-      "parentMessageId": "msg-b3960392-5",
-      "messageType": "task_result",
-      "content": "### Execução Retomada Após Aprovação Humana\nAutorização verificada pelo Orquestrador Central para **UniPlus**. Etapa pós-aprovação concluída em modo simulado (sem acesso a executáveis locais no ambiente cloud):\n\n- **Escopo executado:** \"Validar pausa e retomada apos aprovacao humana\"\n- **Artefato validado:** `src/services/ScopedWorkspaceCache.ts`\n- **Governança:** checkpoint retomado com trilha de auditoria íntegra.\n\n> Regra aplicada (UniPlus): *Isolamento estrito por tenant e workspace* · Memória consultada: `Protocolo interno neutro de fornecedor`",
+      "parentMessageId": "msg-c6b63a28-0",
+      "messageType": "critique",
+      "content": "### Revisão Crítica & Auditoria (Code Reviewer (Read-Only))\nAuditei a contribuição de **OpenAI Codex** sobre *\"Segunda solicitacao enquanto o primeiro turno roda\"* sob a ótica de **Auditoria, Segurança & Revisão Crítica**:\n\n1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **UniPlus**.\n2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.\n3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.\n\n| Critério | Estado | Recomendação |\n| :--- | :--- | :--- |\n| Isolamento de Workspace | Conforme | Preservar escopo por `projectId` |\n| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |\n| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |\n\n@Qwen consegue complementar com uma verificação de testes ou alternativa mais enxuta?",
       "attachments": [],
-      "timestamp": "2026-12-04T08:25:42.451Z",
+      "timestamp": "2026-12-04T09:01:35.286Z",
       "status": "completed",
       "metadata": {
         "modelUsed": "deepseek-reasoner",
         "provider": "DeepSeek",
-        "roundNumber": 4,
-        "collaborationMode": "autonomous",
+        "roundNumber": 2,
+        "collaborationMode": "review",
         "isSimulated": true,
         "references": [
           {
@@ -1187,33 +1297,95 @@
             "refId": "mem-1"
           }
         ],
-        "latencyMs": 365,
-        "tokensEstimated": 139,
-        "mentions": []
+        "latencyMs": 712,
+        "tokensEstimated": 233,
+        "mentions": [
+          "agent-qwen"
+        ]
       }
     },
     {
-      "messageId": "msg-fb4c4658-e",
+      "messageId": "msg-5fe3263c-4",
       "conversationId": "conv-uniplus-arch",
       "taskId": null,
-      "senderId": "orchestrator",
-      "senderName": "Orquestrador Central",
-      "senderRole": "orchestrator",
+      "senderId": "agent-qwen",
+      "senderName": "Qwen Code",
+      "senderRole": "agent",
       "recipientIds": [
         "agent-codex",
         "user"
       ],
-      "parentMessageId": "msg-seed-3",
-      "messageType": "approval_result",
-      "content": "**Aprovação concedida:** \"Aplicar revisão LRU em ScopedWorkspaceCache.ts\" autorizada pelo usuário.",
+      "parentMessageId": "msg-864297ec-e",
+      "messageType": "critique",
+      "content": "### Revisão Crítica & Auditoria (Code Reviewer (Read-Only))\nAuditei a contribuição de **DeepSeek** sobre *\"Segunda solicitacao enquanto o primeiro turno roda\"* sob a ótica de **Engenharia de Desempenho & Otimização**:\n\n1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **UniPlus**.\n2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.\n3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.\n\n| Critério | Estado | Recomendação |\n| :--- | :--- | :--- |\n| Isolamento de Workspace | Conforme | Preservar escopo por `projectId` |\n| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |\n| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |\n\n> Memória consultada: `Protocolo interno neutro de fornecedor`",
       "attachments": [],
-      "timestamp": "2026-12-04T08:25:46.393Z",
+      "timestamp": "2026-12-04T09:01:36.012Z",
       "status": "completed",
       "metadata": {
-        "modelUsed": "approval-gate",
-        "provider": "Cypreste Nexus",
-        "isSimulated": false,
-        "approvalId": "appr-1"
+        "modelUsed": "qwen3-coder",
+        "provider": "Alibaba Cloud",
+        "roundNumber": 3,
+        "collaborationMode": "review",
+        "isSimulated": true,
+        "references": [
+          {
+            "id": "ref-rule-u1",
+            "label": "Isolamento estrito por tenant e workspace",
+            "sourceType": "rule",
+            "refId": "rule-u1"
+          },
+          {
+            "id": "ref-mem-1",
+            "label": "Protocolo interno neutro de fornecedor",
+            "sourceType": "memory",
+            "refId": "mem-1"
+          }
+        ],
+        "latencyMs": 723,
+        "tokensEstimated": 226,
+        "mentions": []
+      }
+    },
+    {
+      "messageId": "msg-f6c94092-4",
+      "conversationId": "conv-uniplus-arch",
+      "taskId": null,
+      "senderId": "agent-copilot",
+      "senderName": "GitHub Copilot",
+      "senderRole": "agent",
+      "recipientIds": [
+        "agent-codex",
+        "user"
+      ],
+      "parentMessageId": "msg-5fe3263c-4",
+      "messageType": "critique",
+      "content": "### Revisão Crítica & Auditoria (Code Reviewer (Read-Only))\nAuditei a contribuição de **Qwen Code** sobre *\"Segunda solicitacao enquanto o primeiro turno roda\"* sob a ótica de **Testes Automatizados & CI/CD**:\n\n1. **Ponto sólido:** o contrato mantém fronteiras claras e respeita o isolamento de **UniPlus**.\n2. **Risco identificado:** falta cobertura explícita para entradas nulas/malformadas e cancelamento sob concorrência.\n3. **Ajuste recomendado:** adicionar validação determinística na borda e teste unitário reproduzindo o cenário de falha.\n\n| Critério | Estado | Recomendação |\n| :--- | :--- | :--- |\n| Isolamento de Workspace | Conforme | Preservar escopo por `projectId` |\n| Resiliência & Erros | Atenção | Tratar timeout e cancelamento explícito |\n| Manutenibilidade | Conforme | Manter adaptador desacoplado do núcleo |\n\n> Memória consultada: `Protocolo interno neutro de fornecedor`",
+      "attachments": [],
+      "timestamp": "2026-12-04T09:01:36.736Z",
+      "status": "completed",
+      "metadata": {
+        "modelUsed": "copilot-agent",
+        "provider": "GitHub",
+        "roundNumber": 4,
+        "collaborationMode": "review",
+        "isSimulated": true,
+        "references": [
+          {
+            "id": "ref-rule-u1",
+            "label": "Isolamento estrito por tenant e workspace",
+            "sourceType": "rule",
+            "refId": "rule-u1"
+          },
+          {
+            "id": "ref-mem-1",
+            "label": "Protocolo interno neutro de fornecedor",
+            "sourceType": "memory",
+            "refId": "mem-1"
+          }
+        ],
+        "latencyMs": 776,
+        "tokensEstimated": 224,
+        "mentions": []
       }
     }
   ],
@@ -1242,8 +1414,8 @@
       "progress": 75,
       "resultSummary": "Aguardando aplicação da promoção LRU e suíte de testes.",
       "priority": "high",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "task-2",
@@ -1269,8 +1441,8 @@
       "progress": 50,
       "resultSummary": "Casos de regressão em elaboração.",
       "priority": "medium",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "task-3",
@@ -1298,8 +1470,8 @@
       "progress": 90,
       "resultSummary": "Bloqueado aguardando autorização explícita do usuário.",
       "priority": "critical",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "task-4",
@@ -1323,8 +1495,8 @@
       "progress": 45,
       "resultSummary": "Protótipo de scanner por índice em teste.",
       "priority": "high",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "task-5",
@@ -1346,8 +1518,8 @@
       "progress": 30,
       "resultSummary": "Definição de migrações em andamento.",
       "priority": "medium",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "task-6",
@@ -1371,8 +1543,8 @@
       "progress": 100,
       "resultSummary": "Aprovado sem ressalvas.",
       "priority": "high",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     }
   ],
   "memory": [
@@ -1391,8 +1563,8 @@
         "protocolo",
         "adaptadores"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "mem-2",
@@ -1409,8 +1581,8 @@
         "segurança",
         "permissões"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "mem-3",
@@ -1428,8 +1600,8 @@
         "worktree",
         "concorrência"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "mem-4",
@@ -1446,28 +1618,11 @@
         "performance",
         "hls"
       ],
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "createdAt": "2026-12-04T08:25:48.954Z",
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     }
   ],
   "approvals": [
-    {
-      "id": "appr-cac33c5a",
-      "projectId": "proj-uniplus",
-      "conversationId": "conv-uniplus-arch",
-      "messageId": "msg-794ae779-b",
-      "requestedByAgentId": "agent-qwen",
-      "requestedByAgentName": "Qwen Code",
-      "actionType": "write_files",
-      "title": "Aprovar execução autônoma — UniPlus",
-      "description": "Execução pausada por Qwen Code para \"Validar pausa e retomada apos aprovacao humana\".",
-      "targetPath": "src/services/ScopedWorkspaceCache.ts",
-      "proposedDiff": "--- a/src/services/ScopedWorkspaceCache.ts\n+++ b/src/services/ScopedWorkspaceCache.ts\n@@ -1,4 +1,9 @@\n+// Patch preparado para: Validar pausa e retomada apos aprovacao humana\n+export const WORKSPACE_POLICY_ENFORCED = true;\n+export function requireHumanApproval(action: string): boolean {\n+  return ['write_files', 'git_merge', 'publish', 'run_commands'].includes(action);\n+}",
-      "status": "approved",
-      "createdAt": "2026-12-04T08:25:41.907Z",
-      "decidedBy": "Usuário",
-      "decidedAt": "2026-12-04T08:25:42.448Z"
-    },
     {
       "id": "appr-1",
       "projectId": "proj-uniplus",
@@ -1480,10 +1635,8 @@
       "description": "Incorpora a promoção de chave no get() e escape de delimitador recomendada por DeepSeek.",
       "targetPath": "src/cache/ScopedWorkspaceCache.ts",
       "proposedDiff": "--- a/src/cache/ScopedWorkspaceCache.ts\n+++ b/src/cache/ScopedWorkspaceCache.ts\n@@ -8,6 +8,15 @@ export class ScopedWorkspaceCache<T> {\n+  get(projectId: string, key: string): T | undefined {\n+    const scopedKey = `${encodeURIComponent(projectId)}::${key}`;\n+    const entry = this.entries.get(scopedKey);\n+    if (!entry || entry.expiresAt < Date.now()) {\n+      this.entries.delete(scopedKey);\n+      return undefined;\n+    }\n+    // LRU touch\n+    this.entries.delete(scopedKey);\n+    this.entries.set(scopedKey, entry);\n+    return entry.value;\n+  }",
-      "status": "approved",
-      "createdAt": "2026-12-04T08:25:35.173Z",
-      "decidedBy": "Usuário",
-      "decidedAt": "2026-12-04T08:25:46.392Z"
+      "status": "pending",
+      "createdAt": "2026-12-04T08:25:48.954Z"
     }
   ],
   "files": [
@@ -1502,7 +1655,7 @@
         "agent-copilot"
       ],
       "lastModifiedBy": "OpenAI Codex (Simulação)",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "file-u2",
@@ -1518,7 +1671,7 @@
         "agent-deepseek"
       ],
       "lastModifiedBy": "DeepSeek (Auditado)",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     },
     {
       "id": "file-b1",
@@ -1534,7 +1687,7 @@
         "agent-deepseek"
       ],
       "lastModifiedBy": "Qwen Code (Simulação)",
-      "updatedAt": "2026-12-04T08:25:35.173Z"
+      "updatedAt": "2026-12-04T08:25:48.954Z"
     }
   ],
   "terminals": [
@@ -1547,13 +1700,13 @@
       "lines": [
         {
           "id": "tl-1",
-          "timestamp": "2026-12-04T08:25:35.173Z",
+          "timestamp": "2026-12-04T08:25:48.954Z",
           "stream": "system",
           "text": "[Cypreste AI Nexus] Ambiente Web Cloud ativo. Comandos reais de SO e CLIs locais executam via Local Agent Bridge no Desktop Windows 11."
         },
         {
           "id": "tl-2",
-          "timestamp": "2026-12-04T08:25:35.173Z",
+          "timestamp": "2026-12-04T08:25:48.954Z",
           "stream": "stdout",
           "text": "$ git status --short  (preview demonstrativo)\n M src/cache/ScopedWorkspaceCache.ts\n M src/services/tenantGuard.ts"
         }
@@ -1568,7 +1721,7 @@
       "lines": [
         {
           "id": "tl-b1",
-          "timestamp": "2026-12-04T08:25:35.173Z",
+          "timestamp": "2026-12-04T08:25:48.954Z",
           "stream": "system",
           "text": "[Cypreste AI Nexus] Sessão de terminal isolada para BTV+ (pré-visualização web)."
         }
@@ -1577,45 +1730,9 @@
   ],
   "auditLogs": [
     {
-      "id": "audit-2c0c2b25",
-      "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:25:46.393Z",
-      "actor": "Usuário",
-      "action": "approval.approved",
-      "severity": "info",
-      "details": "Aplicar revisão LRU em ScopedWorkspaceCache.ts (approved)"
-    },
-    {
-      "id": "audit-9303aed4",
-      "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:25:42.449Z",
-      "actor": "Orquestrador Central",
-      "action": "orchestrator.resumed_after_approval",
-      "severity": "info",
-      "details": "Checkpoint retomado após aprovação appr-cac33c5a (1 etapa(s))."
-    },
-    {
-      "id": "audit-69315774",
-      "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:25:42.449Z",
-      "actor": "Usuário",
-      "action": "approval.approved",
-      "severity": "info",
-      "details": "Aprovar execução autônoma — UniPlus (approved)"
-    },
-    {
-      "id": "audit-c5d4bc31",
-      "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:25:41.908Z",
-      "actor": "Qwen Code",
-      "action": "approval.requested",
-      "severity": "warning",
-      "details": "Aprovar execução autônoma — UniPlus"
-    },
-    {
       "id": "audit-1",
       "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:10:35.173Z",
+      "timestamp": "2026-12-04T08:10:48.954Z",
       "actor": "Orquestrador Central",
       "action": "workspace.initialized",
       "severity": "info",
@@ -1624,7 +1741,7 @@
     {
       "id": "audit-2",
       "projectId": "proj-uniplus",
-      "timestamp": "2026-12-04T08:13:35.173Z",
+      "timestamp": "2026-12-04T08:13:48.954Z",
       "actor": "Security Guard",
       "action": "approval.gate_triggered",
       "severity": "warning",

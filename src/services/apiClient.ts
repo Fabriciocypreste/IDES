@@ -5,28 +5,63 @@ import type {
   KanbanTask,
   MemoryEntry,
   OrchestratorSettings,
+  PersistenceHealth,
   ProjectFileEntry,
   ProjectWorkspace,
   SendMessagePayload,
   TerminalSession,
   WorkspaceSnapshot,
 } from '../types/nexus';
+import { bootstrapAuthSession, getApiUrl, getAuthHeaders } from './authSession';
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly isPausedForApproval?: boolean;
+
+  constructor(message: string, status: number, code?: string, isPausedForApproval?: boolean) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.status = status;
+    this.code = code;
+    this.isPausedForApproval = isPausedForApproval;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  await bootstrapAuthSession();
+  const res = await fetch(getApiUrl(path), {
     ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+      ...(init?.headers ?? {}),
+    },
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(typeof data?.error === 'string' ? data.error : `Request failed (${res.status})`);
+    throw new ApiClientError(
+      typeof data?.error === 'string' ? data.error : `Request failed (${res.status})`,
+      res.status,
+      typeof data?.code === 'string' ? data.code : undefined,
+      typeof data?.isPausedForApproval === 'boolean' ? data.isPausedForApproval : undefined
+    );
   }
   return data as T;
+}
+
+export interface SendMessageResponse {
+  userMessage: import('../protocols/agentProtocol').ProtocolMessage;
+  plannedCount: number;
+  disposition: 'started' | 'queued' | 'interrupted_and_started' | 'no_participants';
+  queuePosition?: number;
 }
 
 export const apiClient = {
   getState: () => request<WorkspaceSnapshot>('/api/state'),
   resetState: () => request<WorkspaceSnapshot>('/api/state/reset', { method: 'POST' }),
+  getPersistenceHealth: () => request<PersistenceHealth>('/api/persistence/health'),
+  retryPersistence: () => request<PersistenceHealth>('/api/persistence/retry', { method: 'POST' }),
 
   createAgent: (payload: Partial<AgentConnection>) =>
     request<AgentConnection>('/api/agents', { method: 'POST', body: JSON.stringify(payload) }),
@@ -60,13 +95,10 @@ export const apiClient = {
   deleteConversation: (id: string) =>
     request<{ deleted: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
   sendMessage: (payload: SendMessagePayload) =>
-    request<{ userMessage: import('../protocols/agentProtocol').ProtocolMessage; plannedCount: number }>(
-      `/api/conversations/${payload.conversationId}/messages`,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
-    ),
+    request<SendMessageResponse>(`/api/conversations/${payload.conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   cancelConversation: (id: string) =>
     request<{ cancelled: boolean }>(`/api/conversations/${id}/cancel`, { method: 'POST' }),
 

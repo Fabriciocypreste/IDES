@@ -1,9 +1,22 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Edit3, Play, Plus, Trash2, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Edit3,
+  FolderOpen,
+  Play,
+  PlugZap,
+  Plus,
+  Search,
+  ShieldCheck,
+  Terminal,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { AgentConnection, AuthMethod, IntegrationType, PermissionKey } from '../../types/nexus';
 import { useNexus } from '../../stores/useNexusStore';
 import { PERMISSION_LABELS, t } from '../../utils/i18n';
 import { AgentAvatar, StatusText } from '../../components/AgentAvatar';
+import { IntegrationIcon } from '../../components/NexusIcons';
 
 const INTEGRATION_TYPES: IntegrationType[] = ['CLI', 'API', 'SDK', 'MCP', 'Extension', 'Custom'];
 const AUTH_METHODS: Array<{ value: AuthMethod; pt: string; en: string }> = [
@@ -175,25 +188,30 @@ export function ConnectionsPage() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-5">
+    <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 pb-4 border-b border-border-subtle">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-text-primary">
-            {t(language, 'Gerenciador de Conexões', 'Connections Manager')}
-          </h1>
-          <p className="text-xs text-text-secondary mt-1">
-            {t(
-              language,
-              'Cadastre múltiplas conexões e modelos por fornecedor com adaptadores isolados. Simulações são sempre identificadas; contratos reais de CLI/IDE aguardam o Desktop Bridge Windows 11.',
-              'Register multiple connections and models per provider with isolated adapter instances. Simulations are always explicitly labeled; real CLI/IDE contracts await the Windows 11 Desktop Bridge.'
-            )}
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-border-subtle">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+          <span className="w-10 h-10 rounded-xl nexus-icon-box flex items-center justify-center text-accent-light shrink-0 mt-0.5">
+            <PlugZap className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight text-text-primary">
+              {t(language, 'Gerenciador de Conexões', 'Connections Manager')}
+            </h1>
+            <p className="text-xs text-text-secondary mt-1 max-w-2xl">
+              {t(
+                language,
+                'Cadastre múltiplas conexões e modelos por fornecedor com adaptadores isolados. Simulações são sempre identificadas; contratos reais de CLI/IDE aguardam o Desktop Bridge Windows 11.',
+                'Register multiple connections and models per provider with isolated adapter instances. Simulations are always explicitly labeled; real CLI/IDE contracts await the Windows 11 Desktop Bridge.'
+              )}
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="h-9 px-4 rounded-lg bg-accent text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-accent/90 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="h-9 px-4 rounded-xl bg-accent text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-accent/90 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>{t(language, 'Nova conexão / agente', 'New connection / agent')}</span>
@@ -202,7 +220,7 @@ export function ConnectionsPage() {
 
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-bg-secondary border border-border-subtle">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-bg-secondary border border-border-subtle">
           {(
             [
               { id: 'all', label: t(language, `Todas (${state.agents.length})`, `All (${state.agents.length})`) },
@@ -228,8 +246,8 @@ export function ConnectionsPage() {
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                filter === tab.id ? 'bg-surface text-text-primary' : 'text-text-secondary hover:text-text-primary'
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                filter === tab.id ? 'bg-surface text-text-primary shadow-xs' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
               {tab.label}
@@ -237,65 +255,110 @@ export function ConnectionsPage() {
           ))}
         </div>
 
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t(language, 'Filtrar por nome, fornecedor ou modelo...', 'Filter by name, provider, or model...')}
-          aria-label={t(language, 'Filtrar conexões', 'Filter connections')}
-          className="h-9 w-full sm:w-72 px-3 rounded-lg bg-bg-secondary border border-border-subtle text-xs text-text-primary placeholder:text-text-secondary"
-        />
+        <div className="relative w-full sm:w-80">
+          <Search className="w-3.5 h-3.5 text-text-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t(language, 'Filtrar por nome, fornecedor ou modelo...', 'Filter by name, provider, or model...')}
+            aria-label={t(language, 'Filtrar conexões', 'Filter connections')}
+            className="h-9 w-full pl-9 pr-3 rounded-xl bg-bg-secondary border border-border-subtle focus:border-accent/60 focus:outline-none text-xs text-text-primary placeholder:text-text-secondary transition-colors"
+          />
+        </div>
       </div>
 
-      {/* Connections Table / Grid */}
-      <div className="space-y-3">
+      {/* Responsive 2-Column Connections Card Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {filtered.map((agent) => (
           <div
             key={agent.id}
-            className="rounded-xl bg-bg-secondary border border-border-subtle p-4 space-y-3"
+            className={`nexus-card rounded-2xl p-5 flex flex-col justify-between gap-4 ${
+              !agent.enabled ? 'opacity-75' : ''
+            }`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3 min-w-0">
-                <AgentAvatar code={agent.logoCode} color={agent.accentColor} size="lg" />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <h2 className="text-sm font-semibold text-text-primary">{agent.name}</h2>
-                    <span className="text-xs font-mono text-text-secondary">@{agent.slug}</span>
-                    <span aria-hidden="true" className="text-border-subtle">·</span>
-                    <StatusText status={agent.status} language={language} />
-                    {!agent.enabled && (
-                      <>
-                        <span aria-hidden="true" className="text-border-subtle">·</span>
-                        <span className="text-xs text-text-secondary">{t(language, 'Desativada', 'Disabled')}</span>
-                      </>
-                    )}
+            <div className="space-y-4">
+              {/* Top Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <AgentAvatar code={agent.logoCode} color={agent.accentColor} size="lg" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <h2 className="text-sm font-semibold text-text-primary truncate">{agent.name}</h2>
+                      <span className="text-xs font-mono text-text-secondary">@{agent.slug}</span>
+                      {!agent.enabled && (
+                        <>
+                          <span aria-hidden="true" className="text-border-strong">·</span>
+                          <span className="text-xs text-text-secondary">{t(language, 'Desativada', 'Disabled')}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-xs text-text-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+                      <span>{agent.provider}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono text-[11px] text-text-primary">{agent.model}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <IntegrationIcon type={agent.integrationType} className="w-3 h-3" />
+                        <span>{agent.integrationType}</span>
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-xs text-text-secondary mt-0.5">
-                    {agent.provider} · <span className="font-mono">{agent.model}</span> · {agent.integrationType} · {agent.specialty}
+                </div>
+                <div className="shrink-0">
+                  <StatusText status={agent.status} language={language} />
+                </div>
+              </div>
+
+              {/* Technical Specifications */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-border-subtle text-xs">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-text-secondary inline-flex items-center gap-1.5">
+                    <Terminal className="w-3 h-3 text-accent-light shrink-0" />
+                    <span>{t(language, 'Executável / Argumentos', 'Executable / Arguments')}</span>
+                  </div>
+                  <div className="font-mono text-[11px] text-text-primary truncate mt-1">
+                    {agent.executablePath || '—'} {agent.customArgs}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] text-text-secondary inline-flex items-center gap-1.5">
+                    <FolderOpen className="w-3 h-3 text-accent-light shrink-0" />
+                    <span>{t(language, 'Diretório / Autenticação', 'Working dir / Auth')}</span>
+                  </div>
+                  <div className="text-[11px] text-text-primary truncate mt-1">
+                    {agent.workingDirectory || 'Workspace padrão'} · {agent.authMethod}
+                  </div>
+                </div>
+                <div className="sm:col-span-2 min-w-0">
+                  <div className="text-[11px] text-text-secondary inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3 h-3 text-status-success shrink-0" />
+                    <span>{t(language, 'Permissões concedidas', 'Granted permissions')}</span>
+                  </div>
+                  <div className="text-[11px] text-text-primary mt-1">
+                    {agent.permissions.map((p) => PERMISSION_LABELS[language][p]).join(' · ')}
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void updateAgent(agent.id, {
-                      isSimulated: !agent.isSimulated,
-                      enabled: true,
-                    })
-                  }
-                  className="h-8 px-3 rounded-lg border border-border-subtle text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  {agent.isSimulated
-                    ? t(language, 'Mudar p/ contrato real', 'Switch to real contract')
-                    : t(language, 'Usar em Simulação', 'Use in Simulation')}
-                </button>
+              {(testMessages[agent.id] || agent.lastError) && (
+                <div className="text-xs px-3 py-2 rounded-xl bg-bg-primary border border-border-subtle text-text-secondary flex items-center gap-2">
+                  <CheckCircle2
+                    className={`w-3.5 h-3.5 shrink-0 ${agent.isSimulated ? 'text-status-warning' : 'text-accent-light'}`}
+                  />
+                  <span className="leading-relaxed">{testMessages[agent.id] ?? agent.lastError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Action Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-subtle">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void handleTest(agent)}
                   disabled={testingId === agent.id}
-                  className="h-8 px-3 rounded-lg border border-border-subtle bg-bg-primary text-xs font-medium text-text-primary hover:bg-surface inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  className="h-8 px-3 rounded-lg border border-border-subtle bg-bg-primary text-xs font-medium text-text-primary hover:border-border-strong hover:bg-surface inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5 text-accent-light" />
                   <span>
@@ -306,8 +369,25 @@ export function ConnectionsPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() =>
+                    void updateAgent(agent.id, {
+                      isSimulated: !agent.isSimulated,
+                      enabled: true,
+                    })
+                  }
+                  className="h-8 px-3 rounded-lg border border-border-subtle text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {agent.isSimulated
+                    ? t(language, 'Mudar p/ contrato real', 'Switch to real contract')
+                    : t(language, 'Usar em Simulação', 'Use in Simulation')}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
                   onClick={() => void updateAgent(agent.id, { enabled: !agent.enabled })}
-                  className="h-8 px-3 rounded-lg border border-border-subtle text-xs text-text-secondary hover:text-text-primary transition-colors whitespace-nowrap cursor-pointer"
+                  className="h-8 px-2.5 rounded-lg border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:bg-surface transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {agent.enabled ? t(language, 'Desativar', 'Disable') : t(language, 'Ativar', 'Enable')}
                 </button>
@@ -315,7 +395,7 @@ export function ConnectionsPage() {
                   type="button"
                   onClick={() => openEdit(agent)}
                   aria-label={`${t(language, 'Editar', 'Edit')} ${agent.name}`}
-                  className="h-8 w-8 rounded-lg border border-border-subtle flex items-center justify-center text-text-secondary hover:text-text-primary cursor-pointer"
+                  className="h-8 w-8 rounded-lg border border-border-subtle flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface transition-colors cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                 </button>
@@ -323,41 +403,12 @@ export function ConnectionsPage() {
                   type="button"
                   onClick={() => void deleteAgent(agent.id)}
                   aria-label={`${t(language, 'Remover', 'Remove')} ${agent.name}`}
-                  className="h-8 w-8 rounded-lg border border-border-subtle flex items-center justify-center text-text-secondary hover:text-status-error cursor-pointer"
+                  className="h-8 w-8 rounded-lg border border-border-subtle flex items-center justify-center text-text-secondary hover:text-status-error hover:bg-surface transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-
-            {/* Technical Details Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border-subtle text-xs">
-              <div>
-                <div className="text-[11px] text-text-secondary">{t(language, 'Executável / Argumentos', 'Executable / Arguments')}</div>
-                <div className="font-mono text-text-primary truncate mt-0.5">
-                  {agent.executablePath || '—'} {agent.customArgs}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-text-secondary">{t(language, 'Diretório / Autenticação', 'Working dir / Auth')}</div>
-                <div className="text-text-primary truncate mt-0.5">
-                  {agent.workingDirectory || 'Workspace padrão'} · {agent.authMethod}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-text-secondary">{t(language, 'Permissões concedidas', 'Granted permissions')}</div>
-                <div className="text-text-primary mt-0.5">
-                  {agent.permissions.map((p) => PERMISSION_LABELS[language][p]).join(' · ')}
-                </div>
-              </div>
-            </div>
-
-            {(testMessages[agent.id] || agent.lastError) && (
-              <div className="text-xs px-3 py-2 rounded-lg bg-bg-primary border border-border-subtle text-text-secondary flex items-center gap-2">
-                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${agent.isSimulated ? 'text-status-warning' : 'text-text-secondary'}`} />
-                <span>{testMessages[agent.id] ?? agent.lastError}</span>
-              </div>
-            )}
           </div>
         ))}
       </div>
@@ -372,14 +423,19 @@ export function ConnectionsPage() {
         >
           <form
             onSubmit={handleSave}
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-border-subtle bg-bg-secondary p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl nexus-card p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h2 id="connection-modal-title" className="text-base font-semibold text-text-primary">
-                {editingId
-                  ? t(language, 'Editar conexão de agente', 'Edit agent connection')
-                  : t(language, 'Cadastrar nova conexão / agente personalizado', 'Register new connection / custom agent')}
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl nexus-icon-box flex items-center justify-center text-accent-light">
+                  <PlugZap className="w-4 h-4" />
+                </span>
+                <h2 id="connection-modal-title" className="text-base font-semibold text-text-primary">
+                  {editingId
+                    ? t(language, 'Editar conexão de agente', 'Edit agent connection')
+                    : t(language, 'Cadastrar nova conexão / agente personalizado', 'Register new connection / custom agent')}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -401,7 +457,7 @@ export function ConnectionsPage() {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Ex: Architect CLI Custom"
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -411,7 +467,7 @@ export function ConnectionsPage() {
                   value={form.slug}
                   onChange={(e) => setForm({ ...form, slug: e.target.value })}
                   placeholder="Ex: Architect"
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -421,7 +477,7 @@ export function ConnectionsPage() {
                   value={form.provider}
                   onChange={(e) => setForm({ ...form, provider: e.target.value })}
                   placeholder="OpenAI, Anthropic, Local..."
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -431,7 +487,7 @@ export function ConnectionsPage() {
                   value={form.model}
                   onChange={(e) => setForm({ ...form, model: e.target.value })}
                   placeholder="Ex: qwen3-coder, codex-1"
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -440,7 +496,7 @@ export function ConnectionsPage() {
                   id="conn-type"
                   value={form.integrationType}
                   onChange={(e) => setForm({ ...form, integrationType: e.target.value as IntegrationType })}
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs text-text-primary"
                 >
                   {INTEGRATION_TYPES.map((it) => (
                     <option key={it} value={it}>{it}</option>
@@ -453,7 +509,7 @@ export function ConnectionsPage() {
                   id="conn-auth"
                   value={form.authMethod}
                   onChange={(e) => setForm({ ...form, authMethod: e.target.value as AuthMethod })}
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs text-text-primary"
                 >
                   {AUTH_METHODS.map((am) => (
                     <option key={am.value} value={am.value}>
@@ -469,7 +525,7 @@ export function ConnectionsPage() {
                   value={form.executablePath}
                   onChange={(e) => setForm({ ...form, executablePath: e.target.value })}
                   placeholder="C:\Tools\agent-cli.exe"
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -479,7 +535,7 @@ export function ConnectionsPage() {
                   value={form.customArgs}
                   onChange={(e) => setForm({ ...form, customArgs: e.target.value })}
                   placeholder="--format jsonl"
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -488,7 +544,7 @@ export function ConnectionsPage() {
                   id="conn-cwd"
                   value={form.workingDirectory}
                   onChange={(e) => setForm({ ...form, workingDirectory: e.target.value })}
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs font-mono text-text-primary"
                 />
               </div>
               <div className="space-y-1">
@@ -498,13 +554,13 @@ export function ConnectionsPage() {
                   value={form.specialty}
                   onChange={(e) => setForm({ ...form, specialty: e.target.value })}
                   placeholder={t(language, 'Ex: Auditoria de Segurança e Testes', 'e.g. Security Audit & Testing')}
-                  className="w-full h-9 px-3 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary"
+                  className="w-full h-9 px-3 rounded-xl bg-bg-primary border border-border-subtle text-xs text-text-primary"
                 />
               </div>
             </div>
 
             {/* Real vs Simulation explicit mode selector */}
-            <label className="flex items-start gap-2.5 p-3 rounded-lg bg-bg-primary border border-border-subtle cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-bg-primary border border-border-subtle cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.isSimulated}
@@ -534,7 +590,7 @@ export function ConnectionsPage() {
                 {ALL_PERMISSIONS.map((perm) => (
                   <label
                     key={perm}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-bg-primary border border-border-subtle text-xs text-text-primary cursor-pointer"
+                    className="flex items-center gap-2 p-2 rounded-xl bg-bg-primary border border-border-subtle text-xs text-text-primary cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -552,13 +608,13 @@ export function ConnectionsPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="h-9 px-4 rounded-lg border border-border-subtle text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer"
+                className="h-9 px-4 rounded-xl border border-border-subtle text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 {t(language, 'Cancelar', 'Cancel')}
               </button>
               <button
                 type="submit"
-                className="h-9 px-4 rounded-lg bg-accent text-white text-xs font-medium hover:bg-accent/90 cursor-pointer"
+                className="h-9 px-4 rounded-xl bg-accent text-white text-xs font-medium hover:bg-accent/90 cursor-pointer"
               >
                 {t(language, 'Salvar conexão', 'Save connection')}
               </button>

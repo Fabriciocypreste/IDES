@@ -7,7 +7,9 @@ const SENSITIVE_PATTERNS = [
   /(ghp_[a-zA-Z0-9]{12,})/g,
   /(AIza[a-zA-Z0-9_-]{16,})/g,
   /(Bearer\s+[a-zA-Z0-9._-]{12,})/gi,
+  /(x-nexus-token\s*[:=]\s*['"]?[a-zA-Z0-9._-]{8,}['"]?)/gi,
   /(api[_-]?key\s*[:=]\s*['"]?[a-zA-Z0-9._-]{8,}['"]?)/gi,
+  /([?&](?:token|access_token|api_key|auth)=[^&\s]+)/gi,
 ];
 
 const DANGEROUS_COMMAND_PATTERNS = [

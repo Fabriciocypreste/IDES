@@ -201,10 +201,13 @@ export function validateUpdateConversationBody(body: unknown): ValidationResult<
   return { ok: true, data: body };
 }
 
+const VALID_CONFLICT_STRATEGIES = new Set(['queue', 'interrupt', 'reject']);
+
 export function validateSendMessageBody(body: unknown): ValidationResult<{
   content: string;
   attachments: unknown[];
   targetAgentIds?: string[];
+  conflictStrategy?: 'queue' | 'interrupt' | 'reject';
 }> {
   if (!isRecord(body)) return { ok: false, errors: ['Corpo JSON inválido.'] };
   const content = asString(body.content, 12000);
@@ -218,12 +221,20 @@ export function validateSendMessageBody(body: unknown): ValidationResult<{
     if (parsed === null) return { ok: false, errors: ['Campo "targetAgentIds" inválido.'] };
     targetAgentIds = parsed;
   }
+  let conflictStrategy: 'queue' | 'interrupt' | 'reject' | undefined;
+  if (body.conflictStrategy !== undefined) {
+    if (typeof body.conflictStrategy !== 'string' || !VALID_CONFLICT_STRATEGIES.has(body.conflictStrategy)) {
+      return { ok: false, errors: ['Campo "conflictStrategy" deve ser queue, interrupt ou reject.'] };
+    }
+    conflictStrategy = body.conflictStrategy as 'queue' | 'interrupt' | 'reject';
+  }
   return {
     ok: true,
     data: {
       content,
       attachments: Array.isArray(body.attachments) ? body.attachments.slice(0, 10) : [],
       targetAgentIds,
+      conflictStrategy,
     },
   };
 }
@@ -290,7 +301,17 @@ export function validateSettingsPatchBody(body: unknown): ValidationResult<Recor
 }
 
 export type ValidatedWsClientFrame =
-  | { type: 'chat:send'; payload: { conversationId: string; content: string; attachments?: unknown[]; targetAgentIds?: string[] } }
+  | { type: 'auth:hello'; token: string }
+  | {
+      type: 'chat:send';
+      payload: {
+        conversationId: string;
+        content: string;
+        attachments?: unknown[];
+        targetAgentIds?: string[];
+        conflictStrategy?: 'queue' | 'interrupt' | 'reject';
+      };
+    }
   | { type: 'chat:cancel'; conversationId: string }
   | { type: 'approval:decision'; approvalId: string; decision: 'approved' | 'rejected' }
   | { type: 'state:request' };
@@ -300,6 +321,11 @@ export function validateWsClientFrame(raw: unknown): ValidationResult<ValidatedW
     return { ok: false, errors: ['Frame WebSocket inválido: campo "type" ausente.'] };
   }
   switch (raw.type) {
+    case 'auth:hello': {
+      const token = asString(raw.token, 512);
+      if (!token) return { ok: false, errors: ['auth:hello requer campo "token" não vazio.'] };
+      return { ok: true, data: { type: 'auth:hello', token } };
+    }
     case 'state:request':
       return { ok: true, data: { type: 'state:request' } };
     case 'chat:cancel': {
@@ -331,6 +357,7 @@ export function validateWsClientFrame(raw: unknown): ValidationResult<ValidatedW
             content: msgCheck.data.content,
             attachments: msgCheck.data.attachments,
             targetAgentIds: msgCheck.data.targetAgentIds,
+            conflictStrategy: msgCheck.data.conflictStrategy,
           },
         },
       };

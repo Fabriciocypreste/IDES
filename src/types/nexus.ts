@@ -160,6 +160,7 @@ export interface ConversationRoom {
   currentRound: number;
   isRunning: boolean;
   pausedForApprovalId?: string | null;
+  pendingMessageCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -266,6 +267,17 @@ export interface QueueItem {
   status: 'queued' | 'running' | 'paused' | 'completed' | 'cancelled' | 'error';
 }
 
+export interface PersistenceHealth {
+  status: 'healthy' | 'retrying' | 'degraded';
+  consecutiveFailures: number;
+  maxRetries: number;
+  pendingMutations: boolean;
+  lastSavedAt: string | null;
+  lastError: string | null;
+  recoveredFromBackup: boolean;
+  nextRetryAt: string | null;
+}
+
 export interface OrchestratorSettings {
   language: Language;
   theme: ThemeMode;
@@ -298,17 +310,22 @@ export interface WorkspaceSnapshot {
   auditLogs: AuditLogEntry[];
   queue: QueueItem[];
   queuesByConversation?: Record<string, QueueItem[]>;
+  persistenceHealth?: PersistenceHealth;
   settings: OrchestratorSettings;
 }
+
+export type MessageConflictStrategy = 'queue' | 'interrupt' | 'reject';
 
 export interface SendMessagePayload {
   conversationId: string;
   content: string;
   attachments?: MessageAttachment[];
   targetAgentIds?: string[];
+  conflictStrategy?: MessageConflictStrategy;
 }
 
 export type WsEvent =
+  | { type: 'auth:ok'; payload: { authenticated: boolean } }
   | { type: 'state:init'; payload: WorkspaceSnapshot }
   | { type: 'state:sync'; payload: Partial<WorkspaceSnapshot> }
   | { type: 'message:created'; payload: ProtocolMessage }
@@ -320,4 +337,5 @@ export type WsEvent =
   | { type: 'approval:updated'; payload: ApprovalItem }
   | { type: 'task:updated'; payload: KanbanTask }
   | { type: 'audit:created'; payload: AuditLogEntry }
+  | { type: 'persistence:status'; payload: PersistenceHealth }
   | { type: 'ws:error'; payload: { message: string; details?: string[] } };
